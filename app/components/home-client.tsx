@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Music, Calendar, Mail, MapPin } from 'lucide-react'
+import { Music, Calendar, Mail, MapPin, Users } from 'lucide-react'
 import type { Show } from '@/types/content'
-import { getWeekday } from '@/lib/dates'
+import { getDateParts, getWeekday } from '@/lib/dates'
+import { aboutSections } from '@/content/about'
+import PrintIn from './print-in'
 import SubscribeForm from './subscribe-form'
 import HeroLogo from './hero/hero-logo'
 import Ornament from './ornament'
@@ -23,12 +25,19 @@ type LatestVideo = {
 
 interface HomeClientProps {
   nextShow: Show | null
+  /** The next few upcoming shows, soonest first. */
+  shows: Show[]
+  showsTitle: string
 }
+
+/** A passage on the trail: tall enough that the journey takes about a screen of scrolling. */
+const PASSAGE = 'scenic-overlook h-[100svh] sm:h-[115svh]'
 
 /** When the hero photo has fully developed, in ms after first paint (see hero-develop in global.css). */
 const HERO_DEVELOPED_MS = 3450
 
-export default function HomeClient({ nextShow }: HomeClientProps) {
+export default function HomeClient({ nextShow, shows, showsTitle }: HomeClientProps) {
+  const about = aboutSections[0]
   const [latestVideo, setLatestVideo] = useState<LatestVideo | null>(null)
   const [videoError, setVideoError] = useState<string | null>(null)
   const [isLoadingVideo, setIsLoadingVideo] = useState(true)
@@ -263,18 +272,21 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
         <SubscribeForm />
       </section>
 
-      {/* ============ SCENIC OVERLOOK ============
-          Nothing here on purpose: a window onto the landscape behind the
-          site. Past it the camera folds back down onto the map. */}
-      <VistaWindow className="scenic-overlook h-[58svh] sm:h-[76svh]" />
+      {/*
+        ============ THE TRAIL ============
+        From here the page is a walk through the land over one day. Each
+        section below is a stop at its own station and hour; between stops
+        is a passage: empty space through which the backdrop camera travels
+        to the next station as you scroll (lib/world/stage.ts). The world
+        only moves when the visitor scrolls, and only where there is
+        nothing to read.
 
-      {/* ============ LATEST VIDEO ============ */}
+        afternoon on the river → dusk in the woods
+      */}
+      <VistaWindow from="/" to="/music" className={PASSAGE} />
+
+      {/* ============ STOP: MUSIC (dusk) ============ */}
       <section className="relative mx-auto w-full max-w-4xl px-4 py-24">
-        <div
-          className="aurora pointer-events-none absolute inset-x-0 top-10 -z-10 h-80 rounded-full bg-[radial-gradient(ellipse_at_center,_rgba(233,185,73,0.08),_rgba(53,94,59,0.18)_55%,_transparent_80%)] blur-2xl"
-          aria-hidden="true"
-        />
-
         {/* The lone classic fleuron — page headers carry the logo mark instead */}
         <Ornament className="mb-6 text-xl" glyph="❦" />
         <h2 className="font-display mb-8 text-center text-2xl text-cream sm:text-3xl">
@@ -283,6 +295,90 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
 
         <div className="border-2 border-rust/50 bg-pine/60 p-2 shadow-[8px_8px_0_rgba(215,180,138,0.25)] sm:p-3">
           {renderVideoEmbed()}
+        </div>
+
+        <div className="mt-10 text-center">
+          <Link href="/music" className="retro-button">
+            <Music size={16} />
+            Listen Now
+          </Link>
+        </div>
+      </section>
+
+      {/* dusk → showtime */}
+      <VistaWindow from="/music" to="/shows" className={PASSAGE} />
+
+      {/* ============ STOP: SHOWS (night) ============ */}
+      <section className="relative mx-auto w-full max-w-3xl px-4 py-24">
+        <h2 className="font-display vintage-shadow mb-10 text-center text-4xl text-cream sm:text-5xl">{showsTitle}</h2>
+        {shows.length > 0 ? (
+          <ul className="space-y-4">
+            {shows.map((show) => {
+              const parts = getDateParts(show)
+              const weekday = getWeekday(show)
+              return (
+                <li
+                  key={`${show.date}-${show.venue}`}
+                  className="flex items-center gap-5 border-2 border-rust/30 bg-pine/50 px-5 py-4 backdrop-blur-sm"
+                >
+                  <div className="w-20 shrink-0 text-center">
+                    {parts ? (
+                      <>
+                        <p className="text-[0.65rem] font-bold uppercase tracking-[0.25em] text-rust">
+                          {weekday?.slice(0, 3)} · {parts.month}
+                        </p>
+                        <p className="font-display text-4xl leading-none text-cream">{parts.day}</p>
+                      </>
+                    ) : (
+                      <p className="font-display text-lg text-cream">{show.date}</p>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-display text-xl text-cream sm:text-2xl">{show.venue}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-sm text-sand">
+                      <MapPin size={14} className="shrink-0 text-rust" />
+                      {show.location}
+                      {show.time ? ` · ${show.time}` : ''}
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="font-display vintage-shadow text-center text-2xl text-sand">Check back soon for more shows!</p>
+        )}
+        <div className="mt-10 text-center">
+          <Link href="/shows" className="retro-button retro-button--ghost">
+            <Calendar size={16} />
+            All Shows
+          </Link>
+        </div>
+      </section>
+
+      {/* night → the morning after */}
+      <VistaWindow from="/shows" to="/about" className={PASSAGE} />
+
+      {/* ============ STOP: ABOUT (morning) ============ */}
+      <section className="relative mx-auto w-full max-w-5xl px-4 py-24">
+        <h2 className="font-display vintage-shadow mb-12 text-center text-4xl text-cream sm:text-5xl">About the Band</h2>
+        <div className="grid items-center gap-12 md:grid-cols-2 md:gap-16">
+          <p className="text-lg leading-relaxed text-sand">{about.text}</p>
+          <div className="mx-auto w-full max-w-sm rotate-1 border-[10px] border-cream bg-cream shadow-2xl">
+            <PrintIn className="relative aspect-[3/4] overflow-hidden">
+              <Image src={about.image.src} alt={about.image.alt} fill sizes="(min-width: 768px) 384px, 80vw" className="object-cover" />
+            </PrintIn>
+          </div>
+        </div>
+        <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
+          <Link href="/about" className="retro-button retro-button--ghost">
+            <Users size={16} />
+            About
+          </Link>
+          <a href="mailto:booking@northerndisconnection.com" className="retro-button">
+            <Mail size={16} />
+            Contact Us
+          </a>
         </div>
       </section>
     </div>

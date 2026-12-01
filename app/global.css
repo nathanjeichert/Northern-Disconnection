@@ -339,8 +339,14 @@ html[data-nd-intro] .hero-plate {
    bottom has no use for the one at its foot either. */
 @media (prefers-reduced-motion: reduce) {
   .scenic-overlook {
-    height: 0;
+    height: auto;
   }
+}
+
+/* Likewise where the landscape cannot be drawn at all (no WebGL2: the
+   backdrop falls back to the flat sheet and marks the page data-flat). */
+html[data-flat] .scenic-overlook {
+  height: auto;
 }
 
 .page-stage:has([data-vista='always']) .scenic-overlook--end {

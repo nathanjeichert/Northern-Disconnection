@@ -218,6 +218,18 @@ html[data-look='parks'] .overlook-plate__region {
   color: var(--poster-brick);
 }
 
+/* Where the overlooks are closed up (reduced motion, or no landscape to
+   show) the title plate stays, as a plain band between sections. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-look='parks'] .scenic-overlook .overlook-plate {
+    position: static;
+  }
+}
+
+html[data-flat][data-look='parks'] .scenic-overlook .overlook-plate {
+  position: static;
+}
+
 /* ------------------------------------------------------------------ */
 /* Woodcut: a relief print, cream on pine                              */
 /* ------------------------------------------------------------------ */

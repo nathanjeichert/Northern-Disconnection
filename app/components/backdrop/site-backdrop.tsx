@@ -49,7 +49,9 @@ export default function SiteBackdrop() {
     })
     if (!ok) {
       // a canvas keeps whichever context it was first asked for, so the
-      // fallback gets a fresh one (see the key below)
+      // fallback gets a fresh one (see the key below). There is no landscape
+      // to look at now, so the pages close up their overlooks (global.css).
+      document.documentElement.dataset.flat = ''
       setFlat(true)
       return
     }

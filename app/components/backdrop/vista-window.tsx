@@ -1,7 +1,8 @@
 'use client'
 
+import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
-import { stationFor } from '@/lib/world/stage'
+import { stage, stationFor } from '@/lib/world/stage'
 import { useVistaWindow } from './use-world'
 
 interface VistaWindowProps {
@@ -12,6 +13,13 @@ interface VistaWindowProps {
    * space in the page, and the view opens and closes as it scrolls by.)
    */
   always?: boolean
+  /**
+   * Make the window a passage on a trail: while it scrolls by, the camera
+   * travels from one station to another (both are page paths), and the
+   * title plate names the place being arrived at.
+   */
+  from?: string
+  to?: string
 }
 
 /**
@@ -21,9 +29,11 @@ interface VistaWindowProps {
  * does. Only the Parks look shows it (app/looks.css); it is decoration, so
  * it is hidden from assistive technology with the rest of the window.
  */
-export default function VistaWindow({ className = '', always = false }: VistaWindowProps) {
+export default function VistaWindow({ className = '', always = false, from, to }: VistaWindowProps) {
   const ref = useVistaWindow<HTMLDivElement>()
-  const station = stationFor(usePathname())
+  const pathname = usePathname()
+  const station = stationFor(to ?? pathname)
+  useEffect(() => (from && to && ref.current ? stage.addPassage(ref.current, from, to) : undefined), [ref, from, to])
   return (
     <div
       ref={ref}

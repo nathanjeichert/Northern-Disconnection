@@ -19,6 +19,8 @@ import { createWorld, type Giant, type World } from './world'
     camera comes round to that station's landscape at full strength.
   • Changing page flies the camera low over the hills to the next station
     while the light turns from one mood to the other.
+  • The home page is a trail: passages between its sections carry the
+    camera from station to station as the page scrolls (see trailNow).
 
   One look has no land at all (Light Show). For it the same events — scroll,
   open windows, page changes, the intro, music — become a few numbers handed
@@ -224,6 +226,9 @@ const state = {
   tiltTarget: 0,
   /** A vista is pinned behind the whole page (text sits over it). */
   pinned: false,
+  /** Position along the home trail: k + f is a fraction f of the way through passage k. */
+  trail: 0,
+  trailReady: false,
   lift: 0,
   pointerX: 0,
   pointerY: 0,
@@ -335,14 +340,14 @@ function fromEye(eye: [number, number, number], yaw: number, pitch: number, dist
  * sits in the sky with the land along the bottom of the screen. Scrolling
  * pans slowly along the horizon; an open vista brings the eye back down.
  */
-function skyPose(s: Station, t: number): CameraPose {
+function skyPose(s: Station, t: number, pan: number): CameraPose {
   const v = s.vista
   const aim = vistaAim(s)
   const eye = eyeOf(s, aim.yaw)
   const isTall = tall()
   const k = smooth(state.tilt)
   const sway = Math.sin(t * 0.11) * 0.9 * DEG
-  const upYaw = aim.yaw + state.smoothScroll * 3 * DEG
+  const upYaw = aim.yaw + pan * 3 * DEG
   const upPitch = (isTall ? 21 : 16) * DEG
   const upFov = (isTall ? 58 : 46) * DEG
   return fromEye(
@@ -354,10 +359,11 @@ function skyPose(s: Station, t: number): CameraPose {
   )
 }
 
-function restPose(route: string, t: number): CameraPose {
+/** The pose a station is seen from at rest. `pan` is how far the page has scrolled past it, in viewport heights. */
+function restPose(route: string, t: number, pan = state.smoothScroll): CameraPose {
   const s = stationFor(route)
-  if (state.framing === 'sky') return skyPose(s, t)
-  const flat = flatPose(s, state.smoothScroll, t)
+  if (state.framing === 'sky') return skyPose(s, t, pan)
+  const flat = flatPose(s, pan, t)
   if (state.tilt < 0.001) return flat
   return mixPose(flat, vistaPose(s, t), smooth(state.tilt))
 }
@@ -442,6 +448,53 @@ function giantsFor(moods: MoodSet): Giant[] {
     }
   }
   return out
+}
+
+/* ------------------------------ the trail ----------------------------- */
+
+interface Passage {
+  el: Element
+  from: string
+  to: string
+}
+const passages: Passage[] = []
+
+/**
+ * The trail: a page can string several stations together (home does), with
+ * a passage between each pair: a window through which the camera travels
+ * from one station to the next as the page scrolls. Nothing moves unless
+ * the visitor scrolls, and the travelling is done inside the windows, where
+ * there is nothing to read.
+ *
+ * Returns where scroll has brought us (a fraction f of the way through
+ * passage k), eased so that a jump in scroll becomes a quick journey
+ * rather than a cut, and the scroll offset at which each station is
+ * reached, in viewport heights.
+ */
+function trailNow(dt: number): { k: number; f: number; bases: number[] } | null {
+  if (!passages.length || state.route !== passages[0].from) return null
+  const vh = window.innerHeight || 1
+  let target = 0
+  const bases = [0]
+  for (let i = 0; i < passages.length; i++) {
+    const r = passages[i].el.getBoundingClientRect()
+    // 0 as the window comes up from the foot of the screen, 1 as its last edge leaves the top
+    const u = clamp01((vh - r.top) / (vh + r.height))
+    // travel while the window fills more than half the screen (a collapsed
+    // window, under reduced motion, simply changes station as it passes)
+    const f = r.height < 8 ? (u > 0.5 ? 1 : 0) : clamp01((u - 0.27) / 0.46)
+    if (f > 0) target = i + f
+    bases.push((window.scrollY + r.bottom) / vh)
+  }
+  if (!state.trailReady || state.reduced) {
+    state.trail = target
+    state.trailReady = true
+  } else {
+    state.trail = lerp(state.trail, target, 1 - Math.exp(-dt / 0.22))
+    if (Math.abs(state.trail - target) < 0.0004) state.trail = target
+  }
+  const k = Math.min(passages.length - 1, Math.floor(state.trail))
+  return { k, f: state.trail - k, bases }
 }
 
 /* ------------------------------ the loop ------------------------------ */
@@ -544,8 +597,22 @@ function frame(now: number, force = false) {
       if (trans >= 1) {
         state.route = fl.to
         state.flight = null
+        state.trailReady = false
         page = next
         trans = 0
+      }
+    } else {
+      const trail = trailNow(dt)
+      if (trail) {
+        page = PAGE_INDEX[passages[trail.k].from] ?? 0
+        next = PAGE_INDEX[passages[trail.k].to] ?? 0
+        trans = trail.f
+        if (trans >= 1) {
+          page = next
+          trans = 0
+        }
+        // the next dye wells up from the foot of the screen as you scroll
+        state.click = [0.5, 0.02]
       }
     }
     flat.resize(Math.min(window.devicePixelRatio || 1, 1.25))
@@ -587,13 +654,37 @@ function frame(now: number, force = false) {
     if (s >= 1) {
       state.route = fl.to
       state.flight = null
+      state.trailReady = false
     }
   } else {
-    const st = stationFor(state.route)
-    pose = restPose(state.route, t)
-    mood = state.moods[st.mood]
-    lat = st.lat[0] * 60 + st.lat[1]
-    lon = st.lon[0] * 60 + st.lon[1]
+    const trail = trailNow(dt)
+    if (trail) {
+      const { k, f, bases } = trail
+      const a = stationFor(passages[k].from)
+      const b = stationFor(passages[k].to)
+      const poseA = restPose(passages[k].from, t, state.smoothScroll - bases[k])
+      const poseB = restPose(passages[k].to, t, state.smoothScroll - bases[k + 1])
+      if (f <= 0) {
+        pose = poseA
+        mood = state.moods[a.mood]
+      } else if (f >= 1) {
+        pose = poseB
+        mood = state.moods[b.mood]
+      } else {
+        mood = mixMood(state.moods[a.mood], state.moods[b.mood], clamp01(f / 0.68))
+        pose = flightPose(poseA, poseB, f, mood)
+        bell = cruise(f)
+      }
+      const e = easeInOut(clamp01(f))
+      lat = lerp(a.lat[0] * 60 + a.lat[1], b.lat[0] * 60 + b.lat[1], e)
+      lon = lerp(a.lon[0] * 60 + a.lon[1], b.lon[0] * 60 + b.lon[1], e)
+    } else {
+      const st = stationFor(state.route)
+      pose = restPose(state.route, t)
+      mood = state.moods[st.mood]
+      lat = st.lat[0] * 60 + st.lat[1]
+      lon = st.lon[0] * 60 + st.lon[1]
+    }
   }
   pose = clearGround(pose, dt)
   state.pose = pose
@@ -843,6 +934,24 @@ export const stage = {
     }
   },
 
+  /**
+   * A window through which the camera travels from one station to the next
+   * as the page scrolls (see trailNow). Passages on a page form a chain,
+   * starting from that page's own station.
+   */
+  addPassage(el: Element, from: string, to: string) {
+    const passage: Passage = { el, from: stationKey(from), to: stationKey(to) }
+    passages.push(passage)
+    // keep them in page order however they were mounted
+    passages.sort((p, q) => (p.el.compareDocumentPosition(q.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    state.trailReady = false
+    return () => {
+      const i = passages.indexOf(passage)
+      if (i >= 0) passages.splice(i, 1)
+      state.trailReady = false
+    }
+  },
+
   subscribe(l: Listener) {
     listeners.add(l)
     return () => {
@@ -858,6 +967,7 @@ export const stage = {
     state.tilt = state.tiltTarget
     state.px = state.pointerX
     state.py = state.pointerY
+    state.trailReady = false
     if (state.flight) {
       state.route = state.flight.to
       state.flight = null

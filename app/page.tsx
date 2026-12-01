@@ -11,10 +11,11 @@ export const metadata: Metadata = {
 export const revalidate = 3600
 
 export default function Page() {
-  const { upcomingShows } = getShowsContent()
+  const { upcomingShows, pageContent } = getShowsContent()
   const sorted = sortShowsByDate(upcomingOnly(upcomingShows))
   const nextIndex = findNextShowIndex(sorted)
   const nextShow = nextIndex >= 0 ? sorted[nextIndex] : null
 
-  return <HomeClient nextShow={nextShow} />
+  // the home trail shows the next few dates at its shows stop
+  return <HomeClient nextShow={nextShow} shows={sorted.slice(0, 3)} showsTitle={pageContent.title} />
 }
