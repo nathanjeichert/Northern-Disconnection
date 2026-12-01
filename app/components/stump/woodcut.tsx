@@ -5,6 +5,7 @@ import { useReducedMotion } from 'framer-motion'
 import { BANDS, StumpAnalysis } from './analysis'
 import { fitCanvas, startLoop } from './engine'
 import type { StumpVariantProps } from './types'
+import { stage } from '@/lib/world/stage'
 
 /*
   "Linocut" — the stump as a living relief print. Cream ink on pine paper:
@@ -236,7 +237,11 @@ export default function LinocutStump({
     const draw = (t: number, dt: number) => {
       const p = live.current
       // still frames (reduced motion, offscreen redraws) ignore the audio
-      if (dt > 0) analysis.update(analyserRef.current, p.playing, !!p.synthetic, dt)
+      if (dt > 0) {
+        analysis.update(analyserRef.current, p.playing, !!p.synthetic, dt)
+        // the land behind the page listens too: contours swell, fireflies keep time
+        if (p.playing) stage.setAudio(analysis.level, analysis.kickHit)
+      }
 
       if (p.playing) omega += (OMEGA - omega) * (1 - Math.exp(-dt / 0.7))
       else omega = Math.max(0, omega - (0.03 + 0.5 * omega) * dt)

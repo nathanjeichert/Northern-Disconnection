@@ -250,6 +250,14 @@ body {
   }
 }
 
+/* Once the string under the nav is strung (app/components/nav-string.tsx)
+   it draws the rule itself; until then, and without JavaScript, the border
+   stands in. (No apostrophes in these comments: an unpaired one makes this
+   Tailwind alpha drop the rule that follows.) */
+nav[data-string] {
+  border-bottom-color: transparent;
+}
+
 /* Home intro: on the first visit of a session the hero photo develops out
    of a halftone screen, over the landscape the backdrop is flying through.
    Two offset dot lattices make a 45° screen; the dots swell until they
@@ -278,10 +286,18 @@ html[data-nd-intro] .hero-plate {
 
 @keyframes hero-develop {
   from {
-    --hero-dot: 0.5px;
+    --hero-dot: 1.3px;
   }
   to {
     --hero-dot: 7px;
+  }
+}
+
+/* With reduced motion the backdrop stays a flat map, so the scenic window on
+   the home page would be an empty gap: close it up. */
+@media (prefers-reduced-motion: reduce) {
+  .scenic-overlook {
+    height: 3rem;
   }
 }
 

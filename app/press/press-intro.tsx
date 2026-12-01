@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Play, Volume2, VolumeX } from 'lucide-react'
+import { stage } from '@/lib/world/stage'
 
 interface PressIntroProps {
   poster: string
@@ -78,6 +79,8 @@ export default function PressIntro({ poster, hd, sd, durationLabel, targetId }: 
   useEffect(() => {
     const hero = heroRef.current
     if (!hero) return
+    // the hero is opaque: the backdrop behind it can rest while it fills the screen
+    const uncover = stage.addCover(hero)
     const root = document.documentElement
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -103,6 +106,7 @@ export default function PressIntro({ poster, hd, sd, durationLabel, targetId }: 
     nav?.addEventListener('mouseleave', unpeek)
 
     return () => {
+      uncover()
       observer.disconnect()
       nav?.removeEventListener('mouseleave', unpeek)
       delete root.dataset.pressImmersive

@@ -25,9 +25,8 @@ interface HomeClientProps {
   nextShow: Show | null
 }
 
-/** The opening shot, and the moment the photo has fully developed over it. */
-const INTRO_FLIGHT_MS = 3400
-const INTRO_TOTAL_MS = 3550
+/** When the hero photo has fully developed, in ms after first paint (see hero-develop in global.css). */
+const HERO_DEVELOPED_MS = 3450
 
 export default function HomeClient({ nextShow }: HomeClientProps) {
   const [latestVideo, setLatestVideo] = useState<LatestVideo | null>(null)
@@ -88,26 +87,39 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
   }, [])
 
   // First visit of the session: glide in over the hills, and let the photo
-  // develop out of halftone on top of the landscape (the CSS half of this is
-  // keyed off html[data-nd-intro], set before first paint in layout.tsx).
+  // develop out of halftone on top of the landscape. The develop is pure CSS,
+  // keyed off html[data-nd-intro] (set before first paint in layout.tsx) and
+  // timed from first paint, so the photo arrives on schedule whatever this
+  // script does; the flight is fitted to whatever time is left.
   useEffect(() => {
     const root = document.documentElement
     if (!('ndIntro' in root.dataset)) return
-    if (!stage.active) {
-      delete root.dataset.ndIntro
-      return
-    }
-    stage.setHold(true)
-    stage.intro(INTRO_FLIGHT_MS)
+    const painted = performance.getEntriesByName('first-paint')[0]?.startTime ?? 0
+    const left = painted + HERO_DEVELOPED_MS - performance.now()
     try {
       window.sessionStorage.setItem('nd-intro', '1')
     } catch {
       // private mode: the intro simply plays again next time
     }
+    if (!stage.active || left < 1400) {
+      // no world to fly through, or the page woke up too late to bother:
+      // let the photo finish developing (or just show it) and move on
+      if (!stage.active || left <= 0) {
+        delete root.dataset.ndIntro
+        return
+      }
+      const settle = window.setTimeout(() => delete root.dataset.ndIntro, left + 100)
+      return () => {
+        window.clearTimeout(settle)
+        delete root.dataset.ndIntro
+      }
+    }
+    stage.setHold(true)
+    stage.intro(left)
     const done = window.setTimeout(() => {
       delete root.dataset.ndIntro
       stage.setHold(false)
-    }, INTRO_TOTAL_MS)
+    }, left + 120)
     return () => {
       window.clearTimeout(done)
       delete root.dataset.ndIntro
@@ -254,7 +266,7 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
       {/* ============ SCENIC OVERLOOK ============
           Nothing here on purpose: a window onto the landscape behind the
           site. Past it the camera folds back down onto the map. */}
-      <VistaWindow className="h-[58svh] sm:h-[76svh]" />
+      <VistaWindow className="scenic-overlook h-[58svh] sm:h-[76svh]" />
 
       {/* ============ LATEST VIDEO ============ */}
       <section className="relative mx-auto w-full max-w-4xl px-4 py-24">

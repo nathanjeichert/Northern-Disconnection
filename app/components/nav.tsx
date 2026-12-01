@@ -7,6 +7,7 @@ import { motion } from 'framer-motion'
 import { Music, Calendar, Home, Users } from 'lucide-react'
 import Image from 'next/image'
 import { useRouteTransition } from './transition/route-transition'
+import NavString from './nav-string'
 
 const HIDE_SCROLL_THRESHOLD = 120
 
@@ -122,7 +123,7 @@ export function Navbar() {
             {Object.entries(navItems).map(([path, { name, icon: Icon }]) => {
               const isActive = current === path
               return (
-                <Link key={path} href={path} className="group relative">
+                <Link key={path} href={path} data-nav-path={path} className="group relative">
                   <div className="flex items-center space-x-2">
                     <Icon
                       size={18}
@@ -138,18 +139,13 @@ export function Navbar() {
                       {name}
                     </span>
                   </div>
-                  {isActive && (
-                    <motion.div
-                      layoutId="navbar-indicator"
-                      className="absolute -bottom-[27px] left-0 right-0 h-[3px] bg-gold"
-                      transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-                    />
-                  )}
                 </Link>
               )
             })}
           </div>
         </div>
+        {/* the rule under the nav is a string; it carries the gold page marker */}
+        <NavString active={current} />
       </nav>
     </div>
   )

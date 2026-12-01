@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
-import { stage, STATIONS } from '@/lib/world/stage'
+import { isPage, stage } from '@/lib/world/stage'
 
 /*
   Page-to-page travel. A click on an internal link doesn't swap the page at
@@ -73,7 +73,7 @@ export default function RouteTransition({ children }: { children: ReactNode }) {
       } catch {
         return
       }
-      if (url.origin !== window.location.origin || !STATIONS[url.pathname]) return
+      if (url.origin !== window.location.origin || !isPage(url.pathname)) return
       if (url.pathname === window.location.pathname || url.pathname === pending.current) {
         // already here, or already on the way: nothing new to fly to
         if (url.pathname === pending.current) e.preventDefault()

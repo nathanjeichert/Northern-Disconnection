@@ -82,7 +82,7 @@ export const MOODS: Record<MoodName, Mood> = {
   // Shows — showtime: moon up, stars out, fireflies in the grove.
   night: {
     sunAz: 0.3,
-    sunEl: 0.2,
+    sunEl: 0.105,
     sunCol: [0.95, 0.93, 0.84],
     sunSize: 0.052,
     stars: 1,

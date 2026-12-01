@@ -28,9 +28,14 @@ export interface Vista {
   /** Offset of the look-at point from the station, map units. */
   dx: number
   dz: number
-  /** Heading in degrees (0 north, + east) for wide and for tall screens. */
+  /** Heading in degrees (0 north, + east). */
   yaw: number
-  yawTall?: number
+  /**
+   * Instead of a fixed heading, aim so the sun or moon sits this far across
+   * the screen (0 left … 1 right), for wide and for tall screens. Keeps the
+   * composition, and the page title clear of the disc, at any aspect ratio.
+   */
+  lightAt?: [number, number]
   /** Degrees below the horizon the camera looks. */
   pitch: number
   dist: number
@@ -58,7 +63,7 @@ export const STATIONS: Record<string, Station> = {
     x: 4.5,
     z: 11.5,
     mood: 'golden',
-    vista: { dx: 0, dz: 0, yaw: -23, pitch: -8, dist: 2.3, fov: 50, lift: 0.3 },
+    vista: { dx: 0, dz: 0, yaw: -23, lightAt: [0.5, 0.5], pitch: -8, dist: 2.3, fov: 50, lift: 0.3 },
     lat: [38, 14],
     lon: [122, 38],
   },
@@ -73,10 +78,11 @@ export const STATIONS: Record<string, Station> = {
   },
   // down in the city, showtime: moon on a pond
   '/shows': {
-    x: 11.75,
-    z: 2.5,
+    x: 10.5,
+    z: 3.5,
     mood: 'night',
-    vista: { dx: 0, dz: 0, yaw: 17, pitch: -7, dist: 2.3, fov: 50, lift: 0.34 },
+    // the moon sits off to one side, clear of the page title
+    vista: { dx: 0, dz: 0, yaw: -8, lightAt: [0.86, 0.84], pitch: -7, dist: 2.3, fov: 50, lift: 0.34 },
     lat: [37, 46],
     lon: [122, 25],
   },
@@ -99,8 +105,29 @@ export const STATIONS: Record<string, Station> = {
   },
 }
 
+/** Where a page that does not exist ends up: out in the dark, at Null Island. */
+const LOST = 'lost'
+STATIONS[LOST] = {
+  x: 16,
+  z: -7.5,
+  mood: 'night',
+  vista: { dx: 0, dz: 0, yaw: 17, lightAt: [0.5, 0.5], pitch: -7, dist: 2.3, fov: 50, lift: 0.34 },
+  lat: [0, 0],
+  lon: [0, 0],
+}
+
+/** The station key for a pathname. */
+export function stationKey(path: string): string {
+  return STATIONS[path] ? path : LOST
+}
+
+/** Whether a pathname is one of the site's real pages. */
+export function isPage(path: string): boolean {
+  return path !== LOST && !!STATIONS[path]
+}
+
 export function stationFor(path: string): Station {
-  return STATIONS[path] ?? STATIONS['/']
+  return STATIONS[stationKey(path)]
 }
 
 export interface StageSnapshot {
@@ -166,6 +193,7 @@ const state = {
   py: 0,
   pulse: 0,
   beat: 0,
+  heardAt: 0,
   hold: false,
   scale: 1,
   slow: 0,
@@ -207,15 +235,22 @@ function vistaPose(s: Station, t: number): CameraPose {
   const fz = s.z + v.dz
   // a slow breath: the view is never quite still
   const sway = Math.sin(t * 0.11) * 0.9 * DEG
+  // tall screens see a narrow slice: open the lens up
+  const fov = (isTall ? Math.min(v.fov * 1.36, 74) : v.fov) * DEG
+  let yaw = v.yaw * DEG
+  if (v.lightAt) {
+    const across = (v.lightAt[isTall ? 1 : 0] - 0.5) * 2
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight)
+    yaw = MOODS[s.mood].sunAz - Math.atan(across * Math.tan(fov / 2) * aspect)
+  }
   return {
     fx,
     fz,
     fy: groundY(fx, fz) + v.lift,
-    yaw: (isTall && v.yawTall !== undefined ? v.yawTall : v.yaw) * DEG + sway + state.px * 1.5 * DEG,
+    yaw: yaw + sway + state.px * 1.5 * DEG,
     pitch: v.pitch * DEG - state.py * 0.7 * DEG,
     dist: v.dist + Math.sin(t * 0.07) * 0.05,
-    // tall screens see a narrow slice: open the lens up
-    fov: (isTall ? Math.min(v.fov * 1.36, 74) : v.fov) * DEG,
+    fov,
   }
 }
 
@@ -274,6 +309,8 @@ function measure() {
   state.scroll = window.scrollY / vh
   let seen = 0
   for (const el of vistas) {
+    // reduced motion: no scroll-linked tilting, only pages that are a landscape throughout
+    if (state.reduced && (el as HTMLElement).dataset.vista !== 'always') continue
     const r = el.getBoundingClientRect()
     seen += Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0))
   }
@@ -306,7 +343,7 @@ function frame(now: number, force = false) {
   const flying = !!state.flight
   const tilting = Math.abs(state.tiltTarget - state.tilt) > 0.002
   const scrolling = Math.abs(state.scroll - state.smoothScroll) > 0.002
-  const lively = state.tilt > 0.02
+  const lively = state.tilt > 0.02 || state.pulse > 0.02
   // the flat sheet only drifts: 24 fps is plenty. Landscapes get 30, motion gets every frame.
   const gap = flying || tilting || scrolling ? 0 : lively ? 1000 / 30 : 1000 / 24
   if (!force && gap && now - state.lastDraw < gap - 2) return
@@ -322,6 +359,8 @@ function frame(now: number, force = false) {
   state.px = lerp(state.px, state.pointerX, 1 - Math.exp(-dt / 0.6))
   state.py = lerp(state.py, state.pointerY, 1 - Math.exp(-dt / 0.6))
   state.beat *= Math.exp(-dt / 0.28)
+  // the tape deck reports every frame while it plays; when it goes quiet, so does the land
+  if (now - state.heardAt > 250) state.pulse *= Math.exp(-dt / 0.5)
 
   let pose: CameraPose
   let mood: Mood
@@ -354,15 +393,16 @@ function frame(now: number, force = false) {
 
   const drama = smooth(clamp01((pose.pitch / DEG + 88) / 52))
 
-  // a landscape costs more than the sheet: ease the resolution if frames run long
+  // a landscape costs more than the sheet: ease its resolution if frames run long
   if (drama > 0.5 && sinceDraw < 200) {
     state.slow = lerp(state.slow, sinceDraw, 0.08)
-    if (state.slow > 30 && state.scale > 0.62) {
-      state.scale = Math.max(0.6, state.scale * 0.82)
+    if (state.slow > 30 && state.scale > 0.52) {
+      state.scale = Math.max(0.5, state.scale * 0.84)
       state.slow = 18
+      world.setQuality(state.scale)
     }
   }
-  world.resize(Math.min(baseScale(), baseScale() * state.scale))
+  world.resize(baseScale())
 
   world.render({
     time: t,
@@ -378,6 +418,11 @@ function frame(now: number, force = false) {
   if (!state.ready) {
     state.ready = true
     state.onReady?.()
+    // compile the landscape passes once the page has settled, so the first
+    // flight doesn't pay for it
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback
+    if (idle) idle(() => state.world?.warm(), { timeout: 2500 })
+    else window.setTimeout(() => state.world?.warm(), 1200)
   }
   if (listeners.size) {
     const snap: StageSnapshot = { yaw: pose.yaw, drama, flying: !!state.flight, lat, lon }
@@ -431,7 +476,7 @@ export const stage = {
     state.world = world
     state.canvas = canvas
     state.reduced = opts.reducedMotion
-    state.route = STATIONS[opts.route] ? opts.route : '/'
+    state.route = stationKey(opts.route)
     state.flight = null
     state.clock = opts.reducedMotion ? 12 : 0
     state.born = performance.now()
@@ -478,7 +523,7 @@ export const stage = {
    * milliseconds, 0 for a cut.
    */
   goto(path: string, opts: { fly?: boolean; duration?: number } = {}): number {
-    const to = STATIONS[path] ? path : '/'
+    const to = stationKey(path)
     if (!state.world || state.reduced || !opts.fly || !state.pose) {
       state.route = to
       state.flight = null
@@ -504,8 +549,8 @@ export const stage = {
     return dur
   },
 
-  /** The opening shot: glide in over the hills to the home vista. */
-  intro(duration = 2600) {
+  /** The opening shot: glide in over the hills to the home vista, over `duration` ms. */
+  intro(duration: number) {
     if (!state.world || state.reduced) return
     const home = STATIONS['/']
     const end = vistaPose(home, 0)
@@ -538,7 +583,8 @@ export const stage = {
 
   /** Music from the tape deck: overall level 0…1, and whether a beat just landed. */
   setAudio(level: number, beat: boolean) {
-    state.pulse = lerp(state.pulse, clamp01(level), 0.25)
+    state.heardAt = performance.now()
+    state.pulse = lerp(state.pulse, clamp01(level), 0.2)
     if (beat) state.beat = 1
   },
 

@@ -9,6 +9,7 @@ import SubscribeForm from '@/app/components/subscribe-form'
 import Ornament from '@/app/components/ornament'
 import ShowFlyerModal from '@/app/components/show-flyer-modal'
 import AddToCalendar from '@/app/components/add-to-calendar'
+import VistaWindow from '@/app/components/backdrop/vista-window'
 
 interface ShowsPageProps {
   title: string
@@ -143,7 +144,9 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
 
         {shows.length === 0 && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-20 text-center">
-            <p className="font-display text-2xl text-sand">Check back soon for more shows!</p>
+            <p className="font-display vintage-shadow text-2xl text-sand">Check back soon for more shows!</p>
+            {/* nothing on the calendar: leave the whole page open to the night landscape */}
+            <VistaWindow always />
           </motion.div>
         )}
       </div>

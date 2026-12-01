@@ -15,6 +15,8 @@ layout(location = 0) in vec2 a_pos;
 uniform vec2 u_origin;
 uniform mat4 u_viewProj;
 out vec3 v_wp;
+// the depth pre-pass and the colour pass must land on exactly the same depths
+invariant gl_Position;
 void main() {
   vec2 xz = a_pos + u_origin;
   float g = heightGeo(vec2(xz.x, -xz.y));
@@ -22,6 +24,12 @@ void main() {
   v_wp = wp;
   gl_Position = u_viewProj * vec4(wp, 1.0);
 }
+`
+
+/** Depth pre-pass: the same vertices, nothing to shade. */
+export const TERRAIN_DEPTH_FRAG = `${HEADER}
+in vec3 v_wp;
+void main() {}
 `
 
 export const TERRAIN_FRAG = `${HEADER}
@@ -90,7 +98,7 @@ void main() {
   vec3 lineCol = mix(u_line, mix(u_line, GOLD, 0.35), isIndex);
   float far = mix(1.0, exp(-dist * mix(0.2, 0.085, isIndex)), u_drama);
   float catchLight = (1.0 + u_drama * (1.1 + 1.4 * l)) * far;
-  float throb = 1.0 + u_pulse * 0.5 + u_beat * isIndex * 1.2;
+  float throb = 1.0 + u_pulse * 0.5 + u_beat * isIndex * 0.9;
   col = mix(col, lineCol, clamp(lineA * catchLight * throb, 0.0, 0.62) * u_ink);
 
   // ---- water ----
@@ -409,8 +417,9 @@ void main() {
   p += vec3(sin(u_t * 0.21 + s), sin(u_t * 0.17 + s * 1.7) * 0.35, cos(u_t * 0.19 + s * 2.3)) * 0.22;
   p = p + u_box * floor((u_boxCenter - p) / u_box + 0.5);
   p.y = 0.05 + fract(a_seed.y * 3.7 + 0.31) * 0.62 + sin(u_t * 0.3 + s) * 0.03;
-  float blink = smoothstep(0.55, 1.0, sin(u_t * (0.6 + fract(s) * 0.9) + s * 4.0));
-  v_glow = blink * (0.55 + 0.45 * u_pulse) + u_beat * 0.6 * step(0.5, fract(s * 3.3));
+  // each one glows and fades on its own slow count; a beat lights half of them at once
+  float blink = smoothstep(0.3, 1.0, sin(u_t * (0.6 + fract(s) * 0.9) + s * 4.0));
+  v_glow = blink * (0.7 + 0.3 * u_pulse) + u_beat * 0.7 * step(0.5, fract(s * 3.3));
   v_seed = a_seed.w;
   vec4 clip = u_viewProj * vec4(p, 1.0);
   gl_Position = clip;
@@ -429,7 +438,7 @@ void main() {
   float r = length(d) * 2.0;
   float core = 1.0 - smoothstep(0.0, 0.34, r);
   float halo = pow(max(1.0 - r, 0.0), 2.4);
-  float a = (core + halo * 0.45) * v_glow * u_moteAmt;
+  float a = (core + halo * 0.6) * v_glow * u_moteAmt;
   o_col = vec4(u_moteCol * a, a);
 }
 `
