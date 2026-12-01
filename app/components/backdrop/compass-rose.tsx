@@ -52,7 +52,7 @@ export default function CompassRose() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed bottom-5 right-5 z-0 hidden flex-col items-center gap-1.5 text-rust opacity-[0.32] sm:flex"
+      className="compass-rose pointer-events-none fixed bottom-5 right-5 z-0 hidden flex-col items-center gap-1.5 text-rust opacity-[0.32] sm:flex"
     >
       <svg ref={roseRef} viewBox="-60 -60 120 120" className="h-20 w-20" fill="none" stroke="currentColor">
         <circle r="44" strokeWidth="0.8" />

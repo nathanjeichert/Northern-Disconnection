@@ -1,16 +1,6 @@
 import { buildProgram, makeRig, poseToRig, type CameraPose, type GL, type Program } from './gl'
 import type { Mood } from './moods'
-import {
-  MOTE_FRAG,
-  MOTE_VERT,
-  SKY_FRAG,
-  SKY_VERT,
-  TERRAIN_DEPTH_FRAG,
-  TERRAIN_FRAG,
-  TERRAIN_VERT,
-  TREE_FRAG,
-  TREE_VERT,
-} from './shaders'
+import { buildShaders, type WorldLook } from './shaders'
 
 /*
   The site's world: one WebGL2 canvas holding a piece of imaginary Sonoma
@@ -38,15 +28,31 @@ export interface WorldFrame {
   drama: number
   /** 0 → 1 as the linework first inks in. */
   ink: number
+  /** Sky-framed looks: 0 dimmed behind text … 1 the full print. */
+  gain: number
   /** Music level 0…1 and a decaying beat impulse (both 0 when silent). */
   pulse: number
   beat: number
   moonPhase: number
 }
 
+/** A hand-placed giant redwood: where it stands, and how tall (0…1 of the range). */
+export interface Giant {
+  x: number
+  z: number
+  size: number
+  /** Where up the trunk the boughs begin (0…1 or a little over): bare trunk below. */
+  bare: number
+  seed: number
+}
+
 export interface WorldOptions {
+  /** Which look inks the passes. */
+  look?: WorldLook
   /** Fewer vertices and trees for phones. */
   lite?: boolean
+  /** Giants that frame the pages (sky-framed looks). */
+  giants?: Giant[]
 }
 
 export interface World {
@@ -89,6 +95,8 @@ interface Landscape {
   depth: Program
   skyVao: WebGLVertexArrayObject
   treeVao: WebGLVertexArrayObject
+  giantVao: WebGLVertexArrayObject | null
+  giantCount: number
   moteVao: WebGLVertexArrayObject
   buffers: WebGLBuffer[]
   treeCount: number
@@ -117,11 +125,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
   if (!gl) return null
 
   const lite = !!opts.lite
+  const src = buildShaders(opts.look ?? 'survey')
+  const giants = opts.giants ?? []
   const cells = lite ? 224 : 384
   const treeTarget = lite ? 15000 : 34000
   const moteCount = lite ? 260 : 520
 
-  const terrain = buildProgram(gl, TERRAIN_VERT, TERRAIN_FRAG, 'terrain')
+  const terrain = buildProgram(gl, src.terrainVert, src.terrainFrag, 'terrain')
   if (!terrain) return null
 
   /* ---- terrain grid ---- */
@@ -173,10 +183,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
 
   /** Sky, redwoods, fireflies and the depth pre-pass: only needed once the camera tilts. */
   const buildLandscape = (): Landscape | null => {
-    const sky = buildProgram(gl, SKY_VERT, SKY_FRAG, 'sky')
-    const trees = buildProgram(gl, TREE_VERT, TREE_FRAG, 'trees')
-    const motes = buildProgram(gl, MOTE_VERT, MOTE_FRAG, 'motes')
-    const depth = buildProgram(gl, TERRAIN_VERT, TERRAIN_DEPTH_FRAG, 'depth')
+    const sky = buildProgram(gl, src.skyVert, src.skyFrag, 'sky')
+    const trees = buildProgram(gl, src.treeVert, src.treeFrag, 'trees')
+    const motes = buildProgram(gl, src.moteVert, src.moteFrag, 'motes')
+    const depth = buildProgram(gl, src.terrainVert, src.terrainDepthFrag, 'depth')
     if (!sky || !trees || !motes || !depth) return null
     const buffers: WebGLBuffer[] = []
     const buffer = (data: Float32Array) => {
@@ -225,6 +235,34 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
     gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0)
     gl.vertexAttribDivisor(2, 1)
 
+    // the giants: the same card, placed by hand
+    let giantVao: WebGLVertexArrayObject | null = null
+    if (giants.length) {
+      const gBase = new Float32Array(giants.length * 2)
+      const gRnd = new Float32Array(giants.length * 4)
+      giants.forEach((t, i) => {
+        gBase[i * 2] = t.x
+        gBase[i * 2 + 1] = t.z
+        gRnd[i * 4] = t.size
+        gRnd[i * 4 + 1] = t.seed
+        gRnd[i * 4 + 2] = t.bare
+        gRnd[i * 4 + 3] = (t.seed * 7.31) % 1
+      })
+      giantVao = gl.createVertexArray()!
+      gl.bindVertexArray(giantVao)
+      buffer(new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]))
+      gl.enableVertexAttribArray(0)
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+      buffer(gBase)
+      gl.enableVertexAttribArray(1)
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0)
+      gl.vertexAttribDivisor(1, 1)
+      buffer(gRnd)
+      gl.enableVertexAttribArray(2)
+      gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0)
+      gl.vertexAttribDivisor(2, 1)
+    }
+
     // fireflies
     const moteSeed = new Float32Array(moteCount * 4)
     for (let i = 0; i < moteCount * 4; i++) moteSeed[i] = rand()
@@ -235,7 +273,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
     gl.bindVertexArray(null)
 
-    return { sky, trees, motes, depth, skyVao, treeVao, moteVao, buffers, treeCount, moteCount }
+    return { sky, trees, motes, depth, skyVao, treeVao, giantVao, giantCount: giants.length, moteVao, buffers, treeCount, moteCount }
   }
 
   const warm = () => {
@@ -308,6 +346,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
     p.f('u_t', f.time)
     p.f('u_ink', f.ink)
     p.f('u_drama', f.drama)
+    p.f('u_gain', f.gain)
     p.v3('u_camPos', rig.pos)
     p.v3('u_sunDir', sun)
     p.v3('u_sunCol', m.sunCol)
@@ -315,6 +354,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
     p.f('u_stars', m.stars)
     p.f('u_moon', m.moon)
     p.v3('u_zenith', m.zenith)
+    p.v3('u_mid', m.mid)
     p.v3('u_horizon', m.horizon)
     p.v3('u_glow', m.glow)
     p.f('u_fogDensity', m.fogDensity)
@@ -322,10 +362,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
     p.v3('u_mistCol', m.mistCol)
     p.v3('u_lit', m.lit)
     p.v3('u_shade', m.shade)
+    p.v3('u_far', m.far)
+    p.v3('u_trunk', m.trunk)
     p.v3('u_line', m.line)
+    p.v3('u_rest', m.rest)
     p.f('u_pulse', f.pulse)
     p.f('u_beat', f.beat)
-    p.f('u_paper', 1)
   }
 
   const render = (f: WorldFrame) => {
@@ -334,7 +376,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
     const ce = Math.cos(m.sunEl)
     const sun: [number, number, number] = [Math.sin(m.sunAz) * ce, Math.sin(m.sunEl), -Math.cos(m.sunAz) * ce]
     // fireflies belong to the landscape, but music brings them out over the flat map too
-    const moteAmt = m.motes * Math.max(f.drama, Math.min(1, f.pulse * 2.4))
+    const moteAmt = m.motes * Math.max(f.drama, Math.min(1, f.pulse * 2.4)) * (0.45 + 0.55 * f.gain)
 
     // tilted at all, it is a landscape; fireflies alone can still be drawn over the sheet
     if (f.drama > 0.002 || moteAmt > 0.01) warm()
@@ -412,8 +454,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
         land.trees.f('u_tile', EXTENT)
         land.trees.f('u_treeScale', 0.36)
         land.trees.f('u_grow', grow * grow * (3 - 2 * grow))
+        land.trees.f('u_giant', 0)
         gl.bindVertexArray(land.treeVao)
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, land.treeCount)
+        if (land.giantVao) {
+          land.trees.f('u_giant', 1)
+          gl.bindVertexArray(land.giantVao)
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, land.giantCount)
+        }
         gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
       }
 

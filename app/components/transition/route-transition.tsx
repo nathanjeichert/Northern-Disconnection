@@ -88,7 +88,10 @@ export default function RouteTransition({ children }: { children: ReactNode }) {
       pending.current = url.pathname
       setTarget(url.pathname)
       setPhase('out')
-      const flight = stage.goto(url.pathname, { fly: true })
+      const flight = stage.goto(url.pathname, {
+        fly: true,
+        at: [e.clientX / window.innerWidth, 1 - e.clientY / window.innerHeight],
+      })
       router.prefetch(href)
       later(() => router.push(href), Math.max(240, flight * ARRIVE_AT - 60))
       later(() => {

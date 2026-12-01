@@ -31,19 +31,35 @@ Palette lives in `app/global.css` `:root` variables (`--pine`, `--cream`, `--rus
 
 - **Logo layers** — `public/logo/mark-ink.svg` and `mark-fill.svg` split the hand-drawn mark's vector trace (`public/logonotext.svg`) into its ink lines and fill regions; with `public/logo-wordmark.png` they're used as CSS masks so each can be inked separately. Never redraw or distort the artwork — recolor/mask only.
 - **Home hero logo** — `app/components/hero/hero-logo.tsx` (+ `hero-logo.css`): a three-colour "screenprint" — burgundy and gold plates pull in, the cream key plate lands almost in register on top, and the plates drift slightly with the pointer. Geometry mirrors `/logo-hero.png`; offsets use container-query units.
-- **Site backdrop** — `app/components/backdrop/site-backdrop.tsx` mounts a fixed, dim topographic-map fragment shader (`lib/art/backdrops.ts`) behind every page via the small runner in `lib/art/shader-scene.ts` (resolution scaling, fps cap, offscreen/hidden pause, reduced-motion still frame), plus a compass rose.
+- **Site backdrop (the world)** — `app/components/backdrop/site-backdrop.tsx` mounts one fixed canvas behind every page, driven by the director in `lib/world/stage.ts`. It draws a small piece of imaginary Sonoma County with a dependency-free WebGL2 engine (`lib/world/world.ts`; passes: sky → terrain behind a depth pre-pass → instanced billboard redwoods → fireflies). The land is a fixed function (`TERRAIN` in `lib/world/glsl-common.ts`, mirrored in JS by `terrain-cpu.ts` so the camera clears the hills), so it never changes between visits.
+  - **Stations and moods**: every page has a station in `STATIONS` (a spot in the land, a place name, coordinates) and a mood from `lib/world/moods.ts` (golden hour for home/press, morning mist for about, moonlit night for shows and the 404 with the moon at its real phase, ember dusk for music). Stations were scouted so water leads toward the light; `lightAt` aims a view by where the sun or moon should sit on screen, so compositions hold at any aspect ratio.
+  - **Vista windows**: `<VistaWindow />` (`app/components/backdrop/vista-window.tsx`) is empty space through which the landscape is shown at full strength. Home has one after the hero, the footer adds one at the foot of every inner page (`.scenic-overlook`), and `<VistaWindow always />` pins one behind a whole page (shows with no dates, the 404). `useWorldCover` marks opaque heroes so the backdrop rests behind them.
+  - **Page travel**: `app/components/transition/route-transition.tsx` intercepts plain left-clicks on internal links, lifts the old page away (`.page-stage[data-phase]` in `global.css`), flies the camera to the next station while the light turns, and settles the new page in. Back/forward, modified clicks, reduced motion and browsers without WebGL2 get plain instant navigation.
+  - **Home intro** (first visit per browser tab): `html[data-nd-intro]` is set before first paint by the gate script in `app/layout.tsx`; the camera glides in while the hero photo develops out of a halftone screen (`hero-develop` in `global.css`, timed in CSS from first paint so the photo arrives whatever the script does).
+  - **Music**: while a tape plays, `woodcut.tsx` reports level and kicks through `stage.setAudio`, and the backdrop responds.
+  - **Housekeeping**: 24 fps at rest and every frame during motion; pauses when the tab is hidden or an opaque cover fills the screen; landscape views render to a bounded-resolution multisampled target that steps down if frames run long; reduced motion draws still frames and never tilts; no WebGL2 falls back to the old 2-D contour shader (`lib/art/`), and no WebGL to the CSS gradient.
+- **Looks (alternative art directions)** — `lib/looks/index.ts`. The same site can be drawn four ways, chosen per page load by `?look=<name>` (remembered for the tab) and applied as `html[data-look]` before first paint; `DEFAULT_LOOK` is what visitors get. A switcher (`app/components/look-switcher.tsx`) appears on preview deployments and in development only.
+  - `survey` (default) — a dim survey sheet seen from above that tilts up into an engraved landscape; has the compass rose.
+  - `parks` — a WPA / national-parks serigraph: flat inks, stepped distance planes, brick-red redwoods, banded sunburst sky, poster lettering and framed overlooks titled with the station name.
+  - `woodcut` — the same land as a two-ink relief print, kin to the linocut stump.
+  - `lightshow` — no land: a liquid-light-show fragment shader (`lib/looks/light-show.ts`, run by `lib/looks/flat.ts`) with a bloom wipe between pages.
+  - Each world look supplies only its inking (`lib/world/looks/*.ts`: GLSL for sky, ground, trees, atmosphere) and a set of moods; geometry, camera and choreography are shared. `parks` and `woodcut` use "sky framing": the camera looks up so content sits in the sky between a few giant redwoods, with the print dimmed behind text (`u_gain`). Per-look CSS lives in `app/looks.css`. Once one look is chosen, set `DEFAULT_LOOK` and delete the rest.
+- **Nav string** — `app/components/nav-string.tsx`: the rule under the nav is a damped-wave guitar string that plucks on hover and click and carries the gold current-page marker.
+- **Print-in** — `app/components/print-in.tsx`: pictures (the about-page snapshots) develop out of halftone as they scroll into view; never hides anything already seen on a hard load.
 
 ### Layout Structure
 
-- `app/layout.tsx` — fonts, metadata, sitewide `MusicGroup` JSON-LD, grain overlay, `Navbar`, page content, `Footer`
-- `app/components/nav.tsx` — fixed nav, hides on scroll down
-- `app/components/footer.tsx` — booking email and socials
+- `app/layout.tsx` — fonts, metadata, the pre-paint gate script (look + home intro), sitewide `MusicGroup` JSON-LD, grain overlay, backdrop, then `RouteTransition` wrapping `Navbar` and the `PageStage` (page content + `Footer`)
+- `app/components/nav.tsx` — fixed nav, hides on scroll down; its rule is the nav string
+- `app/components/footer.tsx` — scenic overlook (inner pages), booking email and socials
 
 ### Architecture Notes
 
 - Server components load content at build time; client components handle interactivity
 - "Next show" is computed server-side and passed as props to avoid hydration mismatches
 - Horizontal overflow is clipped globally (`overflow-x: clip`) so decorative elements can bleed off-canvas safely
+- CSS gotcha: this Tailwind alpha silently drops the rule that follows any comment containing an unpaired apostrophe. Keep apostrophes out of comments in `global.css` and `looks.css`.
+- Art is checked by rendering it: headless Chromium (`--use-angle=swiftshader`) draws WebGL in software, and `page.clock` plus `document.getAnimations()` give deterministic filmstrips of flights and intros.
 
 ## Content
 

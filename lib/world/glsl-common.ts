@@ -94,6 +94,17 @@ vec2 heights(vec2 q) {
   return vec2(carve(g, d), carve(v, d));
 }
 
+// the broad shape of the land only (two octaves): light that falls in big
+// planes is taken from this, so each hill has one lit face and one shadow
+float heightLow(vec2 q) {
+  vec2 w = warpField(q);
+  vec2 p = q + w * 1.1;
+  float v = 0.5 * noise(p);
+  p = ROT * p * 2.03 + vec2(17.1, 9.7);
+  v += 0.25 * noise(p);
+  return carve(v + 0.11, riverDist(q, w));
+}
+
 // geometry-only height (three octaves): what the vertex stages use
 float heightGeo(vec2 q) {
   vec2 w = warpField(q);
@@ -113,11 +124,17 @@ float groveField(vec2 q, float g) {
 }
 `
 
+/*
+  Uniforms and palette shared by every shading pass. How they are used —
+  the colour of the horizon, haze, the paper finish — is up to the look
+  (see ./looks/*.ts), which appends its own helpers after this block.
+*/
 export const MOOD = `
 uniform vec2 u_res;
 uniform float u_t;
 uniform float u_ink;        // 0 → 1 as the linework first inks in
 uniform float u_drama;      // 0 flat map … 1 full landscape
+uniform float u_gain;       // sky-framed looks: 0 dimmed behind text … 1 full print
 uniform vec3 u_camPos;
 uniform vec3 u_sunDir;      // towards the sun (or moon)
 uniform vec3 u_sunCol;
@@ -125,6 +142,7 @@ uniform float u_sunSize;
 uniform float u_stars;      // how many stars are out
 uniform float u_moon;       // 0: the disc is the sun … 1: tonight's moon
 uniform vec3 u_zenith;
+uniform vec3 u_mid;
 uniform vec3 u_horizon;
 uniform vec3 u_glow;        // sky tint around the sun
 uniform float u_fogDensity;
@@ -132,11 +150,14 @@ uniform float u_mist;       // low-lying valley fog amount
 uniform vec3 u_mistCol;
 uniform vec3 u_lit;         // sunlit ground tint
 uniform vec3 u_shade;       // shadowed ground tint
+uniform vec3 u_far;         // far ridges
+uniform vec3 u_trunk;       // redwood bark
 uniform vec3 u_line;        // contour ink
+uniform vec3 u_rest;        // what a dimmed print fades toward
 uniform float u_pulse;      // music: overall level 0…1
 uniform float u_beat;       // music: decaying beat impulse
-uniform float u_paper;      // paper tooth + vignette strength
 
+const float TAU = 6.2831853;
 const vec3 PINE = vec3(0.047, 0.137, 0.094);
 const vec3 MOSS = vec3(0.114, 0.251, 0.188);
 const vec3 FOREST = vec3(0.208, 0.369, 0.231);
@@ -167,20 +188,5 @@ float mistAmount(vec3 wp, float dist) {
   float bank = smoothstep(0.3, 0.75, drift);
   float low = exp(-max(wp.y - 0.02, 0.0) * 7.0);
   return clamp(u_mist * low * (0.25 + 0.75 * bank) * (1.0 - exp(-dist * 0.2)), 0.0, 0.92);
-}
-
-// both, applied to a lit surface colour
-vec3 atmosphere(vec3 col, vec3 wp, vec3 toEye, float dist) {
-  col = mix(col, mix(u_mistCol, horizonColor(-toEye), 0.35), mistAmount(wp, dist) * u_drama);
-  return mix(col, horizonColor(-toEye), hazeAmount(dist) * u_drama);
-}
-
-// paper tooth, vignette, and dithering against banding in the long gradients
-vec3 finish(vec3 col) {
-  vec2 fc = gl_FragCoord.xy;
-  vec2 uv = fc / u_res;
-  col *= 1.0 - u_paper * 0.03 + u_paper * 0.05 * noise(fc * 0.9);
-  col *= 1.0 - u_paper * 0.3 * pow(length((uv - 0.5) * vec2(1.0, 0.9)) * 1.25, 2.2);
-  return col + (hash12(fc) - 0.5) / 255.0 * 1.5;
 }
 `

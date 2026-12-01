@@ -1,4 +1,5 @@
 import './global.css'
+import './looks.css'
 import type { Metadata } from 'next'
 import { Fraunces, Alegreya_Sans } from 'next/font/google'
 import { Navbar } from './components/nav'
@@ -10,6 +11,8 @@ import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import { baseUrl } from './sitemap'
 import { musicGroupJsonLd } from '@/lib/structured-data'
+import { DEFAULT_LOOK, LOOKS } from '@/lib/looks'
+import LookSwitcher from './components/look-switcher'
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -61,7 +64,15 @@ export const metadata: Metadata = {
   },
 }
 
-const INTRO_GATE = `(function(){try{if(location.pathname==='/'&&!sessionStorage.getItem('nd-intro')&&window.WebGL2RenderingContext&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.setAttribute('data-nd-intro','')}catch(e){}})()`
+// Runs before first paint. Picks the look for this page load (?look=<name>
+// chooses one and remembers it for the tab; see lib/looks) and decides
+// whether the home page opens with its intro (first visit this session,
+// motion allowed, WebGL2 present), so the photo never flashes in and out.
+const GATE = `(function(){var d=document.documentElement,L=${JSON.stringify(LOOKS.map((l) => l.name))},k='${DEFAULT_LOOK}';try{var q=new URLSearchParams(location.search).get('look');if(L.indexOf(q)>=0){k=q;try{sessionStorage.setItem('nd-look',q)}catch(e){}}else{var s=sessionStorage.getItem('nd-look');if(L.indexOf(s)>=0)k=s}}catch(e){}d.setAttribute('data-look',k);try{if(location.pathname==='/'&&!sessionStorage.getItem('nd-intro')&&window.WebGL2RenderingContext&&!matchMedia('(prefers-reduced-motion: reduce)').matches)d.setAttribute('data-nd-intro','')}catch(e){}})()`
+
+// The look switcher is a review tool: shown on preview deployments and in
+// development, never on the live site.
+const SHOW_LOOK_SWITCHER = process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'development'
 
 export default function RootLayout({
   children,
@@ -76,10 +87,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="antialiased min-h-screen">
-        {/* Decide before first paint whether the home page opens with its
-            intro (first visit this session, motion allowed, WebGL2 present),
-            so the photo never flashes in and back out. */}
-        <script dangerouslySetInnerHTML={{ __html: INTRO_GATE }} />
+        <script dangerouslySetInnerHTML={{ __html: GATE }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(musicGroupJsonLd) }}
@@ -99,6 +107,7 @@ export default function RootLayout({
           <Analytics />
           <SpeedInsights />
         </main>
+        {SHOW_LOOK_SWITCHER && <LookSwitcher />}
       </body>
     </html>
   )

@@ -1,22 +1,31 @@
+import { createFlat, type FlatBackdrop } from '@/lib/looks/flat'
+import { DEFAULT_LOOK, framingOf, isWorldLook, type LookName } from '@/lib/looks'
+import { LIGHT_SHOW_FRAG } from '@/lib/looks/light-show'
 import type { CameraPose } from './gl'
-import { MOODS, mixMood, moonPhase, type Mood, type MoodName } from './moods'
+import { MOODS_BY_LOOK, SURVEY_MOODS, mixMood, moonPhase, type Mood, type MoodName, type MoodSet } from './moods'
 import { groundY } from './terrain-cpu'
-import { createWorld, type World } from './world'
+import { createWorld, type Giant, type World } from './world'
 
 /*
-  The director. It owns the clock and the camera and tells the world what
-  to draw each frame.
+  The director. It owns the clock and the camera and tells the backdrop
+  what to draw each frame.
 
-  • Every page has a station: a spot on the map and the light it lives in.
-  • At rest the camera looks straight down — the flat survey sheet the site
-    has always had, drifting slowly and panning with scroll.
+  • Every page has a station: a spot in the land and the light it lives in.
+  • At rest the camera frames the page the way its look asks (lib/looks):
+      map — straight down onto the survey sheet, drifting, panning with scroll
+      sky — level and looking up, the land along the bottom of the screen
+            between a few giant redwoods, the print dimmed behind the text
   • Wherever a page leaves a "vista window" open (see useVistaWindow), the
-    camera tilts up from the map into that station's landscape.
+    camera comes round to that station's landscape at full strength.
   • Changing page flies the camera low over the hills to the next station
     while the light turns from one mood to the other.
 
-  React talks to it through the small API at the bottom; if WebGL2 is
-  missing nothing here runs and the site keeps its simpler backdrop.
+  One look has no land at all (Light Show). For it the same events — scroll,
+  open windows, page changes, the intro, music — become a few numbers handed
+  to a single full-screen shader (lib/looks/flat.ts).
+
+  React talks to all of this through the small API at the bottom; if WebGL2
+  is missing nothing here runs and the site keeps its simpler backdrop.
 */
 
 const DEG = Math.PI / 180
@@ -52,10 +61,13 @@ export interface Station {
   /** Shown on the compass rose: where this page "is". */
   lat: [number, number]
   lon: [number, number]
+  /** The place, as a park poster would title it, and the line under it. */
+  place: string
+  region: string
 }
 
 // Positions were scouted on the terrain itself (the hills are a fixed
-// function, so the map never changes): each sits where its landscape view
+// function, so the land never changes): each sits where its landscape view
 // has water leading toward the light and redwoods to either side.
 export const STATIONS: Record<string, Station> = {
   // Petaluma riverfront, golden hour: the river runs straight into the sun
@@ -66,6 +78,8 @@ export const STATIONS: Record<string, Station> = {
     vista: { dx: 0, dz: 0, yaw: -23, lightAt: [0.5, 0.5], pitch: -8, dist: 2.3, fov: 50, lift: 0.3 },
     lat: [38, 14],
     lon: [122, 38],
+    place: 'Petaluma River',
+    region: 'Sonoma County · California',
   },
   // the Russian River towns, morning fog on the water
   '/about': {
@@ -75,6 +89,8 @@ export const STATIONS: Record<string, Station> = {
     vista: { dx: 0, dz: 0, yaw: 29, lightAt: [0.5, 0.5], pitch: -9, dist: 2.5, fov: 48, lift: 0.3 },
     lat: [38, 28],
     lon: [122, 53],
+    place: 'Russian River',
+    region: 'Sonoma County · California',
   },
   // down in the city, showtime: moon on a pond
   '/shows': {
@@ -85,6 +101,8 @@ export const STATIONS: Record<string, Station> = {
     vista: { dx: 0, dz: 0, yaw: -8, lightAt: [0.86, 0.84], pitch: -7, dist: 2.3, fov: 50, lift: 0.34 },
     lat: [37, 46],
     lon: [122, 25],
+    place: 'San Francisco Bay',
+    region: 'California',
   },
   // Armstrong Woods, the last of the light
   '/music': {
@@ -94,6 +112,8 @@ export const STATIONS: Record<string, Station> = {
     vista: { dx: 0, dz: 0, yaw: -11, lightAt: [0.5, 0.5], pitch: -8, dist: 2.3, fov: 50, lift: 0.34 },
     lat: [38, 32],
     lon: [123, 0],
+    place: 'Armstrong Woods',
+    region: 'Sonoma County · California',
   },
   // a lake in the hills east of the river, same golden hour as home
   '/press': {
@@ -103,6 +123,8 @@ export const STATIONS: Record<string, Station> = {
     vista: { dx: 0, dz: 0, yaw: -23, lightAt: [0.5, 0.5], pitch: -9, dist: 2.4, fov: 50, lift: 0.3 },
     lat: [38, 24],
     lon: [122, 49],
+    place: 'Sonoma Mountain',
+    region: 'Sonoma County · California',
   },
 }
 
@@ -115,7 +137,12 @@ STATIONS[LOST] = {
   vista: { dx: 0, dz: 0, yaw: 17, lightAt: [0.5, 0.5], pitch: -7, dist: 2.3, fov: 50, lift: 0.34 },
   lat: [0, 0],
   lon: [0, 0],
+  place: 'Off the Map',
+  region: '',
 }
+
+/** Page order, for the looks that only need to know "which page". */
+const PAGE_INDEX: Record<string, number> = { '/': 0, '/about': 1, '/shows': 2, '/music': 3, '/press': 4, [LOST]: 5 }
 
 /** The station key for a pathname. */
 export function stationKey(path: string): string {
@@ -150,6 +177,8 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const lerpAngle = (a: number, b: number, t: number) => a + wrapAngle(b - a) * t
+/** How far a flight is into its low cruise: up by 30%, held, down from 55%. */
+const cruise = (s: number) => smooth(clamp01(s / 0.3)) * (1 - smooth(clamp01((s - 0.55) / 0.45)))
 
 function mixPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
   return {
@@ -162,6 +191,8 @@ function mixPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
     fov: lerp(a.fov, b.fov, t),
   }
 }
+
+const NO_POSE: CameraPose = { fx: 0, fz: 0, fy: 0, yaw: 0, pitch: 0, dist: 1, fov: 1 }
 
 interface Flight {
   from: CameraPose
@@ -177,21 +208,28 @@ interface Flight {
 
 const state = {
   world: null as World | null,
-  canvas: null as HTMLCanvasElement | null,
+  flat: null as FlatBackdrop | null,
+  look: DEFAULT_LOOK as LookName,
+  framing: 'map' as 'map' | 'sky',
+  moods: SURVEY_MOODS as MoodSet,
   reduced: false,
   route: '/',
   flight: null as Flight | null,
   clock: 0,
   born: 0,
+  introMs: 2500,
   scroll: 0,
   smoothScroll: 0,
   tilt: 0,
   tiltTarget: 0,
+  /** A vista is pinned behind the whole page (text sits over it). */
+  pinned: false,
   lift: 0,
   pointerX: 0,
   pointerY: 0,
   px: 0,
   py: 0,
+  click: [0.5, 0.5] as [number, number],
   pulse: 0,
   beat: 0,
   heardAt: 0,
@@ -203,7 +241,7 @@ const state = {
   lastNow: 0,
   lastDraw: 0,
   pose: null as CameraPose | null,
-  mood: MOODS.golden as Mood,
+  mood: SURVEY_MOODS.golden as Mood,
   phase: 0.5,
   ready: false,
   onReady: null as (() => void) | null,
@@ -217,6 +255,8 @@ function tall() {
   return typeof window !== 'undefined' && window.innerHeight > window.innerWidth * 1.15
 }
 
+/* ------------------------------ framing ------------------------------ */
+
 function flatPose(s: Station, scroll: number, t: number): CameraPose {
   return {
     fx: s.x + t * 0.0035,
@@ -229,21 +269,28 @@ function flatPose(s: Station, scroll: number, t: number): CameraPose {
   }
 }
 
-function vistaPose(s: Station, t: number): CameraPose {
+/** Heading and lens of a station's vista on this screen (before any sway). */
+function vistaAim(s: Station): { yaw: number; fov: number } {
   const v = s.vista
   const isTall = tall()
+  // tall screens see a narrow slice: open the lens up
+  const fov = (isTall ? Math.min(v.fov * 1.36, 74) : v.fov) * DEG
+  let yaw = v.yaw * DEG
+  if (v.lightAt && typeof window !== 'undefined') {
+    const across = (v.lightAt[isTall ? 1 : 0] - 0.5) * 2
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight)
+    yaw = state.moods[s.mood].sunAz - Math.atan(across * Math.tan(fov / 2) * aspect)
+  }
+  return { yaw, fov }
+}
+
+function vistaPose(s: Station, t: number): CameraPose {
+  const v = s.vista
+  const { yaw, fov } = vistaAim(s)
   const fx = s.x + v.dx
   const fz = s.z + v.dz
   // a slow breath: the view is never quite still
   const sway = Math.sin(t * 0.11) * 0.9 * DEG
-  // tall screens see a narrow slice: open the lens up
-  const fov = (isTall ? Math.min(v.fov * 1.36, 74) : v.fov) * DEG
-  let yaw = v.yaw * DEG
-  if (v.lightAt) {
-    const across = (v.lightAt[isTall ? 1 : 0] - 0.5) * 2
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight)
-    yaw = MOODS[s.mood].sunAz - Math.atan(across * Math.tan(fov / 2) * aspect)
-  }
   return {
     fx,
     fz,
@@ -255,8 +302,61 @@ function vistaPose(s: Station, t: number): CameraPose {
   }
 }
 
+/** Where the eye stands for a station's vista, given the heading it looks along. */
+function eyeOf(s: Station, yaw: number): [number, number, number] {
+  const v = s.vista
+  const pitch = v.pitch * DEG
+  const cp = Math.cos(pitch)
+  const fx = s.x + v.dx
+  const fz = s.z + v.dz
+  return [
+    fx - Math.sin(yaw) * cp * v.dist,
+    groundY(fx, fz) + v.lift - Math.sin(pitch) * v.dist,
+    fz + Math.cos(yaw) * cp * v.dist,
+  ]
+}
+
+/** A pose that looks out from a fixed eye, rather than orbiting a point on the ground. */
+function fromEye(eye: [number, number, number], yaw: number, pitch: number, dist: number, fov: number): CameraPose {
+  const cp = Math.cos(pitch)
+  return {
+    fx: eye[0] + Math.sin(yaw) * cp * dist,
+    fy: eye[1] + Math.sin(pitch) * dist,
+    fz: eye[2] - Math.cos(yaw) * cp * dist,
+    yaw,
+    pitch,
+    dist,
+    fov,
+  }
+}
+
+/**
+ * Sky framing: stand where the vista is seen from and look up, so the page
+ * sits in the sky with the land along the bottom of the screen. Scrolling
+ * pans slowly along the horizon; an open vista brings the eye back down.
+ */
+function skyPose(s: Station, t: number): CameraPose {
+  const v = s.vista
+  const aim = vistaAim(s)
+  const eye = eyeOf(s, aim.yaw)
+  const isTall = tall()
+  const k = smooth(state.tilt)
+  const sway = Math.sin(t * 0.11) * 0.9 * DEG
+  const upYaw = aim.yaw + state.smoothScroll * 3 * DEG
+  const upPitch = (isTall ? 21 : 16) * DEG
+  const upFov = (isTall ? 58 : 46) * DEG
+  return fromEye(
+    eye,
+    lerpAngle(upYaw, aim.yaw, k) + sway + state.px * 1.5 * DEG,
+    lerp(upPitch, v.pitch * DEG, k) - state.py * 0.7 * DEG,
+    v.dist + Math.sin(t * 0.07) * 0.05,
+    lerp(upFov, aim.fov, k)
+  )
+}
+
 function restPose(route: string, t: number): CameraPose {
   const s = stationFor(route)
+  if (state.framing === 'sky') return skyPose(s, t)
   const flat = flatPose(s, state.smoothScroll, t)
   if (state.tilt < 0.001) return flat
   return mixPose(flat, vistaPose(s, t), smooth(state.tilt))
@@ -265,7 +365,7 @@ function restPose(route: string, t: number): CameraPose {
 /** Rise fast, hold a low cruise through the middle, settle at the end. */
 function flightPose(a: CameraPose, b: CameraPose, s: number, mood: Mood): CameraPose {
   const base = mixPose(a, b, easeInOut(s))
-  const bell = smooth(clamp01(s / 0.3)) * (1 - smooth(clamp01((s - 0.55) / 0.45)))
+  const bell = cruise(s)
   const dx = b.fx - a.fx
   const dz = b.fz - a.fz
   let heading = Math.atan2(dx, -dz)
@@ -305,17 +405,62 @@ function clearGround(pose: CameraPose, dt: number): CameraPose {
   return state.lift > 0.0005 ? { ...pose, fy: pose.fy + state.lift } : pose
 }
 
+/**
+ * The giants of a sky-framed look: a few redwoods far taller than the rest,
+ * standing just ahead of each station's eye and off to either side, so the
+ * page is seen between their trunks the way park posters frame a view.
+ */
+function giantsFor(moods: MoodSet): Giant[] {
+  const out: Giant[] = []
+  let seed = 0.137
+  for (const s of Object.values(STATIONS)) {
+    const v = s.vista
+    // the nominal heading: where the light is, as on a wide screen
+    const yaw = v.lightAt ? moods[s.mood].sunAz : v.yaw * DEG
+    const cp = Math.cos(v.pitch * DEG)
+    const ex = s.x + v.dx - Math.sin(yaw) * cp * v.dist
+    const ez = s.z + v.dz + Math.cos(yaw) * cp * v.dist
+    const fwd: [number, number] = [Math.sin(yaw), -Math.cos(yaw)]
+    const right: [number, number] = [Math.cos(yaw), Math.sin(yaw)]
+    const spots: [number, number, number, number][] = [
+      // ahead, across (− left), size, bare trunk
+      [1.45, -0.98, 0.78, 1.7],
+      [2.05, 1.3, 0.95, 1.45],
+      [3.5, -2.4, 0.5, 1.2],
+      [4.2, 2.9, 0.42, 1.1],
+    ]
+    for (const [ahead, across, size, bare] of spots) {
+      let x = ex + fwd[0] * ahead + right[0] * across
+      let z = ez + fwd[1] * ahead + right[1] * across
+      // not in the river: step outward until there is ground to stand on
+      for (let i = 0; i < 8 && groundY(x, z) < 0.012; i++) {
+        x += right[0] * Math.sign(across) * 0.22
+        z += right[1] * Math.sign(across) * 0.22
+      }
+      seed = (seed * 7.913 + 0.271) % 1
+      out.push({ x, z, size, bare, seed })
+    }
+  }
+  return out
+}
+
+/* ------------------------------ the loop ------------------------------ */
+
 function measure() {
   const vh = window.innerHeight || 1
   state.scroll = window.scrollY / vh
   let seen = 0
+  let pinned = false
   for (const el of vistas) {
+    const always = (el as HTMLElement).dataset.vista === 'always'
+    pinned = pinned || always
     // reduced motion: no scroll-linked tilting, only pages that are a landscape throughout
-    if (state.reduced && (el as HTMLElement).dataset.vista !== 'always') continue
+    if (state.reduced && !always) continue
     const r = el.getBoundingClientRect()
     seen += Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0))
   }
   state.tiltTarget = clamp01(seen / (vh * 0.5))
+  state.pinned = pinned
 }
 
 function covered(): boolean {
@@ -334,14 +479,26 @@ function baseScale(): number {
   return Math.min(1.25 * dpr, 2)
 }
 
+function announceReady() {
+  if (state.ready) return
+  state.ready = true
+  state.onReady?.()
+  // compile the landscape passes once the page has settled, so the first
+  // flight doesn't pay for it
+  const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback
+  if (idle) idle(() => state.world?.warm(), { timeout: 2500 })
+  else window.setTimeout(() => state.world?.warm(), 1200)
+}
+
 function frame(now: number, force = false) {
   const world = state.world
-  if (!world || world.lost) return
+  const flat = state.flat
+  if ((!world || world.lost) && (!flat || flat.lost)) return
   const dt = Math.min(0.1, Math.max(0, (now - state.lastNow) / 1000))
   state.lastNow = now
 
   measure()
-  if (world.flatOnly) {
+  if (world?.flatOnly) {
     // the landscape passes would not build on this GPU: stay a map, cut instead of flying
     state.tiltTarget = 0
     state.tilt = 0
@@ -353,9 +510,10 @@ function frame(now: number, force = false) {
   const flying = !!state.flight
   const tilting = Math.abs(state.tiltTarget - state.tilt) > 0.002
   const scrolling = Math.abs(state.scroll - state.smoothScroll) > 0.002
+  const opening = now - state.born < state.introMs + 200
   // at rest everything only drifts or sways: 24 fps is plenty (30 while music
   // drives it). Real motion — a flight, a tilt, a scroll — gets every frame.
-  const gap = flying || tilting || scrolling ? 0 : state.pulse > 0.02 ? 1000 / 30 : 1000 / 24
+  const gap = flying || tilting || scrolling || opening ? 0 : state.pulse > 0.02 ? 1000 / 30 : 1000 / 24
   if (!force && gap && now - state.lastDraw < gap - 2) return
   const sinceDraw = now - state.lastDraw
   state.lastDraw = now
@@ -372,19 +530,58 @@ function frame(now: number, force = false) {
   state.beat *= Math.exp(-dt / 0.28)
   // the tape deck reports every frame while it plays; when it goes quiet, so does the land
   if (now - state.heardAt > 250) state.pulse *= Math.exp(-dt / 0.5)
+  const intro = state.reduced ? 1 : clamp01((now - state.born) / state.introMs)
 
+  /* ---- a look that is one shader: hand it the numbers ---- */
+  if (flat) {
+    const fl = state.flight
+    let trans = 0
+    let page = PAGE_INDEX[state.route] ?? 0
+    let next = page
+    if (fl) {
+      trans = clamp01((now - fl.start) / fl.dur)
+      next = PAGE_INDEX[fl.to] ?? 0
+      if (trans >= 1) {
+        state.route = fl.to
+        state.flight = null
+        page = next
+        trans = 0
+      }
+    }
+    flat.resize(Math.min(window.devicePixelRatio || 1, 1.25))
+    flat.render({
+      t,
+      scroll: state.smoothScroll,
+      intro,
+      open: smooth(state.tilt) * (state.pinned ? 0.5 : 1),
+      trans,
+      page,
+      next,
+      pointer: [0.5 + state.px * 0.5, 0.5 - state.py * 0.5],
+      click: state.click,
+      pulse: state.pulse,
+      beat: state.beat,
+    })
+    announceReady()
+    return
+  }
+  if (!world) return
+
+  /* ---- a look that is a world: place the camera ---- */
   let pose: CameraPose
   let mood: Mood
   let lat: number
   let lon: number
+  let bell = 0
   const fl = state.flight
   if (fl) {
     const s = clamp01((now - fl.start) / fl.dur)
     const dest = stationFor(fl.to)
     const target = restPose(fl.to, t)
     const e = fl.intro ? easeOut(s) : easeInOut(s)
-    mood = mixMood(fl.fromMood, MOODS[dest.mood], fl.intro ? 1 : clamp01(s / 0.68))
+    mood = mixMood(fl.fromMood, state.moods[dest.mood], fl.intro ? 1 : clamp01(s / 0.68))
     pose = fl.intro ? mixPose(fl.from, target, e) : flightPose(fl.from, target, s, mood)
+    bell = fl.intro ? 1 : cruise(s)
     lat = lerp(fl.fromLat, dest.lat[0] * 60 + dest.lat[1], e)
     lon = lerp(fl.fromLon, dest.lon[0] * 60 + dest.lon[1], e)
     if (s >= 1) {
@@ -394,7 +591,7 @@ function frame(now: number, force = false) {
   } else {
     const st = stationFor(state.route)
     pose = restPose(state.route, t)
-    mood = MOODS[st.mood]
+    mood = state.moods[st.mood]
     lat = st.lat[0] * 60 + st.lat[1]
     lon = st.lon[0] * 60 + st.lon[1]
   }
@@ -402,7 +599,12 @@ function frame(now: number, force = false) {
   state.pose = pose
   state.mood = mood
 
-  const drama = smooth(clamp01((pose.pitch / DEG + 88) / 52))
+  const sky = state.framing === 'sky'
+  // map framing: how far the camera has tilted off the sheet. sky framing is always a landscape.
+  const drama = sky ? 1 : smooth(clamp01((pose.pitch / DEG + 88) / 52))
+  // sky framing: the print is dimmed behind text and comes up in a vista or a flight
+  // (only half-way where the vista is the whole page and text sits on it)
+  const gain = sky ? Math.max(smooth(state.tilt) * (state.pinned ? 0.5 : 1), bell) : 1
 
   // a landscape costs more than the sheet: ease its resolution if frames run long
   if (drama > 0.5 && sinceDraw < 200) {
@@ -413,28 +615,21 @@ function frame(now: number, force = false) {
       world.setQuality(state.scale)
     }
   }
-  world.resize(baseScale())
+  world.resize(sky ? Math.min(window.devicePixelRatio || 1, 1.3) : baseScale())
 
   world.render({
     time: t,
     pose,
     mood,
     drama,
-    ink: state.reduced ? 1 : clamp01((now - state.born) / 2500),
+    ink: sky ? 1 : intro,
+    gain,
     pulse: state.pulse,
     beat: state.beat,
     moonPhase: state.phase,
   })
+  announceReady()
 
-  if (!state.ready) {
-    state.ready = true
-    state.onReady?.()
-    // compile the landscape passes once the page has settled, so the first
-    // flight doesn't pay for it
-    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback
-    if (idle) idle(() => state.world?.warm(), { timeout: 2500 })
-    else window.setTimeout(() => state.world?.warm(), 1200)
-  }
   if (listeners.size) {
     const snap: StageSnapshot = { yaw: pose.yaw, drama, flying: !!state.flight, lat, lon }
     for (const l of listeners) l(snap)
@@ -448,7 +643,7 @@ function loop() {
 }
 
 function start() {
-  if (state.running || state.reduced || !state.world || document.hidden) return
+  if (state.running || state.reduced || (!state.world && !state.flat) || document.hidden) return
   state.running = true
   state.lastNow = performance.now()
   state.raf = requestAnimationFrame(loop)
@@ -460,7 +655,7 @@ function stop() {
 }
 
 function still() {
-  if (state.world) frame(performance.now(), true)
+  if (state.world || state.flat) frame(performance.now(), true)
 }
 
 const onVisibility = () => (document.hidden ? stop() : start())
@@ -479,18 +674,37 @@ const onPointer = (e: PointerEvent) => {
 /* ------------------------------- API -------------------------------- */
 
 export const stage = {
-  /** Start the world on a canvas. Returns false if WebGL2 is unavailable. */
-  mount(canvas: HTMLCanvasElement, opts: { route: string; reducedMotion: boolean; onReady?: () => void }): boolean {
-    const lite = Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.hardwareConcurrency ?? 8) <= 4
-    const world = createWorld(canvas, { lite })
-    if (!world) return false
-    state.world = world
-    state.canvas = canvas
+  /** Start the backdrop on a canvas. Returns false if WebGL2 is unavailable. */
+  mount(
+    canvas: HTMLCanvasElement,
+    opts: { route: string; reducedMotion: boolean; look?: LookName; onReady?: () => void }
+  ): boolean {
+    const look = opts.look ?? DEFAULT_LOOK
+    state.look = look
+    state.framing = framingOf(look)
+    state.world = null
+    state.flat = null
+    if (isWorldLook(look)) {
+      state.moods = MOODS_BY_LOOK[look]
+      const lite = Math.min(window.innerWidth, window.innerHeight) < 600 || (navigator.hardwareConcurrency ?? 8) <= 4
+      state.world = createWorld(canvas, {
+        look,
+        lite,
+        giants: state.framing === 'sky' ? giantsFor(state.moods) : [],
+      })
+      if (!state.world) return false
+    } else {
+      state.flat = createFlat(canvas, LIGHT_SHOW_FRAG)
+      if (!state.flat) return false
+    }
     state.reduced = opts.reducedMotion
     state.route = stationKey(opts.route)
     state.flight = null
+    state.pose = state.flat ? NO_POSE : null
+    state.mood = state.moods[stationFor(state.route).mood]
     state.clock = opts.reducedMotion ? 12 : 0
     state.born = performance.now()
+    state.introMs = 2500
     state.phase = moonPhase()
     state.scale = 1
     state.ready = false
@@ -515,13 +729,18 @@ export const stage = {
     window.removeEventListener('pointermove', onPointer)
     document.removeEventListener('visibilitychange', onVisibility)
     state.world?.destroy()
+    state.flat?.destroy()
     state.world = null
-    state.canvas = null
+    state.flat = null
     state.ready = false
   },
 
   get active() {
-    return !!state.world && !state.world.lost
+    return (!!state.world && !state.world.lost) || (!!state.flat && !state.flat.lost)
+  },
+
+  get look() {
+    return state.look
   },
 
   get route() {
@@ -530,12 +749,13 @@ export const stage = {
 
   /**
    * Travel to a page's station. With `fly` the camera swoops there; without
-   * it (or under reduced motion) it simply cuts. Returns the flight time in
-   * milliseconds, 0 for a cut.
+   * it (or under reduced motion) it simply cuts. `at` is where on screen the
+   * visitor clicked (0…1, y up), for looks whose page change starts at a
+   * point. Returns the travel time in milliseconds, 0 for a cut.
    */
-  goto(path: string, opts: { fly?: boolean; duration?: number } = {}): number {
+  goto(path: string, opts: { fly?: boolean; duration?: number; at?: [number, number] } = {}): number {
     const to = stationKey(path)
-    if (!state.world || state.reduced || !opts.fly || !state.pose) {
+    if ((!state.world && !state.flat) || state.reduced || !opts.fly || !state.pose) {
       state.route = to
       state.flight = null
       state.lift = 0
@@ -545,8 +765,9 @@ export const stage = {
     if ((state.flight?.to ?? state.route) === to) return state.flight ? state.flight.dur : 0
     const here = stationFor(state.flight?.to ?? state.route)
     const there = stationFor(to)
+    if (opts.at) state.click = opts.at
     const hop = Math.hypot(there.x - state.pose.fx, there.z - state.pose.fz)
-    const dur = opts.duration ?? Math.min(1550, Math.max(1150, 900 + 40 * hop))
+    const dur = opts.duration ?? (state.flat ? 1250 : Math.min(1550, Math.max(1150, 900 + 40 * hop)))
     state.flight = {
       from: state.pose,
       fromMood: state.mood,
@@ -562,7 +783,14 @@ export const stage = {
 
   /** The opening shot: glide in over the hills to the home vista, over `duration` ms. */
   intro(duration: number) {
-    if (!state.world || state.reduced) return
+    if (state.reduced) return
+    if (state.flat) {
+      // no land to fly over: the shader blooms in on its own clock
+      state.born = performance.now()
+      state.introMs = duration
+      return
+    }
+    if (!state.world) return
     const home = STATIONS['/']
     const end = vistaPose(home, 0)
     const from: CameraPose = {
@@ -577,7 +805,7 @@ export const stage = {
     state.route = '/'
     state.flight = {
       from,
-      fromMood: MOODS[home.mood],
+      fromMood: state.moods[home.mood],
       fromLat: home.lat[0] * 60 + home.lat[1],
       fromLon: home.lon[0] * 60 + home.lon[1],
       to: '/',
@@ -607,7 +835,7 @@ export const stage = {
     }
   },
 
-  /** An opaque element; while one fills the viewport the world rests. */
+  /** An opaque element; while one fills the viewport the backdrop rests. */
   addCover(el: Element) {
     covers.add(el)
     return () => {
@@ -624,7 +852,7 @@ export const stage = {
 
   /** Tests only: jump every eased value to its target and draw one frame. */
   _settle() {
-    if (!state.world) return
+    if (!state.world && !state.flat) return
     measure()
     state.smoothScroll = state.scroll
     state.tilt = state.tiltTarget
@@ -638,7 +866,7 @@ export const stage = {
   },
 }
 
-// handy when poking at the world from the console
+// handy when poking at the backdrop from the console
 if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
   ;(window as unknown as { __stage: typeof stage }).__stage = stage
 }

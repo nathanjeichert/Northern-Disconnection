@@ -5,13 +5,14 @@ import { useReducedMotion } from 'framer-motion'
 import { runShaderScene } from '@/lib/art/shader-scene'
 import { TOPO_FRAG } from '@/lib/art/backdrops'
 import { stage } from '@/lib/world/stage'
+import { currentLook } from '@/lib/looks'
 import CompassRose from './compass-rose'
 
 /*
-  Site-wide art behind every page: a small piece of imaginary Sonoma County
-  (lib/world). Seen from straight above it is a dim survey sheet that
-  drifts and pans with scroll; where a page opens a vista window, and
-  between pages, the camera drops into it — hills, redwoods, river, sky.
+  Site-wide art behind every page, drawn on one fixed canvas by the stage
+  (lib/world/stage.ts) in whichever look this page load is using
+  (lib/looks): a small piece of imaginary Sonoma County seen as a survey
+  sheet, a park poster or a relief print, or a liquid light show.
 
   It lives in the root layout, so it persists across client-side
   navigation. Without WebGL2 it falls back to the flat 2-D contour shader,
@@ -43,6 +44,7 @@ export default function SiteBackdrop() {
     const ok = stage.mount(canvas, {
       route: window.location.pathname,
       reducedMotion,
+      look: currentLook(),
       onReady: () => setReady(true),
     })
     if (!ok) {
