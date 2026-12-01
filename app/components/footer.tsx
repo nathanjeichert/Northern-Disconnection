@@ -1,12 +1,27 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Instagram, Youtube } from 'lucide-react'
+import VistaWindow from './backdrop/vista-window'
 
 const BOOKING_EMAIL = 'booking@northerndisconnection.com'
 
 export default function Footer() {
+  const pathname = usePathname()
+  return (
+    <>
+      {/* Every inner page ends at an overlook: open space where the map tilts
+          up into that page's landscape before the footer. (Home has its own,
+          right after the hero.) */}
+      {pathname !== '/' && <VistaWindow className="scenic-overlook scenic-overlook--end h-[50svh] sm:h-[56svh]" />}
+      <FooterBar />
+    </>
+  )
+}
+
+function FooterBar() {
   return (
     <footer className="border-t-2 border-rust/40 bg-pine/80 backdrop-blur-sm">
       <div className="mx-auto max-w-6xl px-4 py-10 text-center">

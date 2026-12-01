@@ -62,7 +62,7 @@ export const MOODS: Record<MoodName, Mood> = {
   // About — morning fog lifting off the river.
   mist: {
     sunAz: 0.5,
-    sunEl: 0.2,
+    sunEl: 0.125,
     sunCol: [0.96, 0.9, 0.72],
     sunSize: 0.06,
     stars: 0,

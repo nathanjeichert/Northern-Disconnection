@@ -59,6 +59,8 @@ export interface World {
   setQuality: (q: number) => void
   destroy: () => void
   readonly lost: boolean
+  /** True if the landscape passes could not be built: only the flat sheet can be drawn. */
+  readonly flatOnly: boolean
 }
 
 const NEAR = 0.04
@@ -493,6 +495,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: WorldOptions = {}):
     destroy,
     get lost() {
       return lost
+    },
+    get flatOnly() {
+      return landFailed
     },
   }
 }

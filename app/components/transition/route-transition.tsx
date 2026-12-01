@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { usePathname, useRouter } from 'next/navigation'
 import { useReducedMotion } from 'framer-motion'
 import { isPage, stage } from '@/lib/world/stage'
+import { markBooted } from '../print-in'
 
 /*
   Page-to-page travel. A click on an internal link doesn't swap the page at
@@ -121,7 +122,11 @@ export default function RouteTransition({ children }: { children: ReactNode }) {
     } else settle()
   }, [pathname, reduced, clearTimers, settle])
 
-  useEffect(() => clearTimers, [clearTimers])
+  useEffect(() => {
+    // from here on, pages are arrived at rather than loaded
+    markBooted()
+    return clearTimers
+  }, [clearTimers])
 
   return <Ctx.Provider value={{ phase, target }}>{children}</Ctx.Provider>
 }

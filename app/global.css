@@ -293,12 +293,58 @@ html[data-nd-intro] .hero-plate {
   }
 }
 
-/* With reduced motion the backdrop stays a flat map, so the scenic window on
-   the home page would be an empty gap: close it up. */
+/* Pictures that develop as they come into view (app/components/print-in.tsx):
+   the same halftone screen as the hero, finer, over about a second. */
+@property --print-dot {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 9px;
+}
+
+[data-print] {
+  --print-cell: 9px;
+  -webkit-mask-image:
+    radial-gradient(circle at center, #000 var(--print-dot), transparent calc(var(--print-dot) + 0.8px)),
+    radial-gradient(circle at center, #000 var(--print-dot), transparent calc(var(--print-dot) + 0.8px));
+  mask-image:
+    radial-gradient(circle at center, #000 var(--print-dot), transparent calc(var(--print-dot) + 0.8px)),
+    radial-gradient(circle at center, #000 var(--print-dot), transparent calc(var(--print-dot) + 0.8px));
+  -webkit-mask-size: var(--print-cell) var(--print-cell);
+  mask-size: var(--print-cell) var(--print-cell);
+  -webkit-mask-position: 0 0, calc(var(--print-cell) / 2) calc(var(--print-cell) / 2);
+  mask-position: 0 0, calc(var(--print-cell) / 2) calc(var(--print-cell) / 2);
+}
+
+[data-print='pending'] {
+  --print-dot: 0px;
+}
+
+[data-print='printing'] {
+  animation: print-in 1.15s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+}
+
+@keyframes print-in {
+  from {
+    --print-dot: 0px;
+  }
+  to {
+    --print-dot: 5px;
+  }
+}
+
+/* Scenic overlooks are empty space left open onto the landscape (the home
+   page has one after the hero, every inner page one before the footer).
+   With reduced motion the backdrop stays a flat map, so they would only be
+   gaps: close them up. A page that is already a landscape from top to
+   bottom has no use for the one at its foot either. */
 @media (prefers-reduced-motion: reduce) {
   .scenic-overlook {
-    height: 3rem;
+    height: 0;
   }
+}
+
+.page-stage:has([data-vista='always']) .scenic-overlook--end {
+  display: none;
 }
 
 /* Page-to-page travel (see app/components/transition/route-transition.tsx):

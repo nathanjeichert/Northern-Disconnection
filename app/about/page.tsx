@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import { Mail } from 'lucide-react'
 import Ornament from '@/app/components/ornament'
+import PrintIn from '@/app/components/print-in'
 
 const aboutSections = [
   {
@@ -68,7 +69,8 @@ export default function AboutPage() {
                     isEven ? 'rotate-1 md:translate-y-6' : '-rotate-1 md:-translate-y-6'
                   }`}
                 >
-                  <div className="relative aspect-[3/4] overflow-hidden">
+                  {/* the snapshot develops on its paper as it comes into view */}
+                  <PrintIn className="relative aspect-[3/4] overflow-hidden">
                     <Image
                       src={section.image.src}
                       alt={section.image.alt}
@@ -77,7 +79,7 @@ export default function AboutPage() {
                       className="object-cover"
                       priority={index === 0}
                     />
-                  </div>
+                  </PrintIn>
                 </div>
               </div>
             </section>

@@ -60,8 +60,8 @@ export interface Station {
 export const STATIONS: Record<string, Station> = {
   // Petaluma riverfront, golden hour: the river runs straight into the sun
   '/': {
-    x: 4.5,
-    z: 11.5,
+    x: 4.05,
+    z: 11.2,
     mood: 'golden',
     vista: { dx: 0, dz: 0, yaw: -23, lightAt: [0.5, 0.5], pitch: -8, dist: 2.3, fov: 50, lift: 0.3 },
     lat: [38, 14],
@@ -72,7 +72,7 @@ export const STATIONS: Record<string, Station> = {
     x: 12.25,
     z: 14,
     mood: 'mist',
-    vista: { dx: 0, dz: 0, yaw: 29, pitch: -11, dist: 2.5, fov: 48, lift: 0.3 },
+    vista: { dx: 0, dz: 0, yaw: 29, lightAt: [0.5, 0.5], pitch: -9, dist: 2.5, fov: 48, lift: 0.3 },
     lat: [38, 28],
     lon: [122, 53],
   },
@@ -91,15 +91,16 @@ export const STATIONS: Record<string, Station> = {
     x: 4,
     z: -0.25,
     mood: 'ember',
-    vista: { dx: 0, dz: 0, yaw: -11, pitch: -8, dist: 2.3, fov: 50, lift: 0.34 },
+    vista: { dx: 0, dz: 0, yaw: -11, lightAt: [0.5, 0.5], pitch: -8, dist: 2.3, fov: 50, lift: 0.34 },
     lat: [38, 32],
     lon: [123, 0],
   },
+  // a lake in the hills east of the river, same golden hour as home
   '/press': {
-    x: 17,
-    z: 6,
+    x: 22,
+    z: 9,
     mood: 'golden',
-    vista: { dx: 0, dz: 0, yaw: -23, pitch: -9, dist: 2.4, fov: 50, lift: 0.3 },
+    vista: { dx: 0, dz: 0, yaw: -23, lightAt: [0.5, 0.5], pitch: -9, dist: 2.4, fov: 50, lift: 0.3 },
     lat: [38, 24],
     lon: [122, 49],
   },
@@ -340,16 +341,26 @@ function frame(now: number, force = false) {
   state.lastNow = now
 
   measure()
+  if (world.flatOnly) {
+    // the landscape passes would not build on this GPU: stay a map, cut instead of flying
+    state.tiltTarget = 0
+    state.tilt = 0
+    if (state.flight) {
+      state.route = state.flight.to
+      state.flight = null
+    }
+  }
   const flying = !!state.flight
   const tilting = Math.abs(state.tiltTarget - state.tilt) > 0.002
   const scrolling = Math.abs(state.scroll - state.smoothScroll) > 0.002
-  const lively = state.tilt > 0.02 || state.pulse > 0.02
-  // the flat sheet only drifts: 24 fps is plenty. Landscapes get 30, motion gets every frame.
-  const gap = flying || tilting || scrolling ? 0 : lively ? 1000 / 30 : 1000 / 24
+  // at rest everything only drifts or sways: 24 fps is plenty (30 while music
+  // drives it). Real motion — a flight, a tilt, a scroll — gets every frame.
+  const gap = flying || tilting || scrolling ? 0 : state.pulse > 0.02 ? 1000 / 30 : 1000 / 24
   if (!force && gap && now - state.lastDraw < gap - 2) return
   const sinceDraw = now - state.lastDraw
   state.lastDraw = now
-  if (!force && covered() && !tilting) return
+  // behind an opaque cover nobody can see it: rest (after one frame, so it is ready when uncovered)
+  if (!force && state.ready && covered() && !tilting) return
 
   if (!state.reduced) state.clock += dt
   const t = state.clock
