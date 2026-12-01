@@ -4,41 +4,63 @@ import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { runShaderScene } from '@/lib/art/shader-scene'
 import { TOPO_FRAG } from '@/lib/art/backdrops'
+import { stage } from '@/lib/world/stage'
 import CompassRose from './compass-rose'
 
 /*
-  Site-wide art behind every page: a fixed, dim topographic map of
-  imaginary Sonoma hills that drifts slowly and pans with scroll, like
-  sliding a paper map. It lives in the root layout, so it persists across
-  client-side navigation (the contour fade-in plays once per visit). The
-  body's CSS gradient stays underneath as the no-WebGL fallback.
+  Site-wide art behind every page: a small piece of imaginary Sonoma County
+  (lib/world). Seen from straight above it is a dim survey sheet that
+  drifts and pans with scroll; where a page opens a vista window, and
+  between pages, the camera drops into it — hills, redwoods, river, sky.
+
+  It lives in the root layout, so it persists across client-side
+  navigation. Without WebGL2 it falls back to the flat 2-D contour shader,
+  and without WebGL at all the body's CSS gradient shows through.
 */
 export default function SiteBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reducedMotion = useReducedMotion() ?? false
   const [ready, setReady] = useState(false)
+  const [flat, setFlat] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const scene = runShaderScene(canvas, {
-      frag: TOPO_FRAG,
-      // contour lines want to be crisp, so follow the display density a little
-      scale: Math.min(1.25 * dpr, 2),
-      fps: 24,
+    if (flat) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const scene = runShaderScene(canvas, {
+        frag: TOPO_FRAG,
+        scale: Math.min(1.25 * dpr, 2),
+        fps: 24,
+        reducedMotion,
+        onReady: () => setReady(true),
+      })
+      return () => {
+        scene?.destroy()
+        setReady(false)
+      }
+    }
+    const ok = stage.mount(canvas, {
+      route: window.location.pathname,
       reducedMotion,
       onReady: () => setReady(true),
     })
+    if (!ok) {
+      // a canvas keeps whichever context it was first asked for, so the
+      // fallback gets a fresh one (see the key below)
+      setFlat(true)
+      return
+    }
     return () => {
-      scene?.destroy()
+      stage.unmount()
       setReady(false)
     }
-  }, [reducedMotion])
+  }, [reducedMotion, flat])
 
   return (
     <>
       <canvas
+        key={flat ? 'sheet' : 'world'}
         ref={canvasRef}
         aria-hidden="true"
         className="pointer-events-none fixed left-0 top-0 z-0 h-[100lvh] w-screen transition-opacity duration-1000"

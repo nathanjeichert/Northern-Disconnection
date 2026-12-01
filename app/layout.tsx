@@ -5,6 +5,7 @@ import { Navbar } from './components/nav'
 import Footer from './components/footer'
 import MotionProvider from './components/motion-provider'
 import SiteBackdrop from './components/backdrop/site-backdrop'
+import RouteTransition, { PageStage } from './components/transition/route-transition'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import { baseUrl } from './sitemap'
@@ -60,6 +61,8 @@ export const metadata: Metadata = {
   },
 }
 
+const INTRO_GATE = `(function(){try{if(location.pathname==='/'&&!sessionStorage.getItem('nd-intro')&&window.WebGL2RenderingContext&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.setAttribute('data-nd-intro','')}catch(e){}})()`
+
 export default function RootLayout({
   children,
 }: {
@@ -70,8 +73,13 @@ export default function RootLayout({
       lang="en"
       data-scroll-behavior="smooth"
       className={`${fraunces.variable} ${alegreyaSans.variable}`}
+      suppressHydrationWarning
     >
       <body className="antialiased min-h-screen">
+        {/* Decide before first paint whether the home page opens with its
+            intro (first visit this session, motion allowed, WebGL2 present),
+            so the photo never flashes in and back out. */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_GATE }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(musicGroupJsonLd) }}
@@ -80,9 +88,13 @@ export default function RootLayout({
         <SiteBackdrop />
         <main className="relative z-10">
           <MotionProvider>
-            <Navbar />
-            {children}
-            <Footer />
+            <RouteTransition>
+              <Navbar />
+              <PageStage>
+                {children}
+                <Footer />
+              </PageStage>
+            </RouteTransition>
           </MotionProvider>
           <Analytics />
           <SpeedInsights />

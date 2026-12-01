@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -10,6 +10,8 @@ import { getWeekday } from '@/lib/dates'
 import SubscribeForm from './subscribe-form'
 import HeroLogo from './hero/hero-logo'
 import Ornament from './ornament'
+import VistaWindow from './backdrop/vista-window'
+import { stage } from '@/lib/world/stage'
 
 type LatestVideo = {
   videoId: string
@@ -22,6 +24,10 @@ type LatestVideo = {
 interface HomeClientProps {
   nextShow: Show | null
 }
+
+/** The opening shot, and the moment the photo has fully developed over it. */
+const INTRO_FLIGHT_MS = 3400
+const INTRO_TOTAL_MS = 3550
 
 export default function HomeClient({ nextShow }: HomeClientProps) {
   const [latestVideo, setLatestVideo] = useState<LatestVideo | null>(null)
@@ -66,6 +72,49 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
 
   const nextShowWeekday = nextShow ? getWeekday(nextShow) : null
 
+  // The hero is both a cover (the world behind it can rest once the photo
+  // is up) and a vista (the camera waits in the landscape, not on the map,
+  // so that is what scrolling past the photo reveals).
+  const heroRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const hero = heroRef.current
+    if (!hero) return
+    const offCover = stage.addCover(hero)
+    const offVista = stage.addVista(hero)
+    return () => {
+      offCover()
+      offVista()
+    }
+  }, [])
+
+  // First visit of the session: glide in over the hills, and let the photo
+  // develop out of halftone on top of the landscape (the CSS half of this is
+  // keyed off html[data-nd-intro], set before first paint in layout.tsx).
+  useEffect(() => {
+    const root = document.documentElement
+    if (!('ndIntro' in root.dataset)) return
+    if (!stage.active) {
+      delete root.dataset.ndIntro
+      return
+    }
+    stage.setHold(true)
+    stage.intro(INTRO_FLIGHT_MS)
+    try {
+      window.sessionStorage.setItem('nd-intro', '1')
+    } catch {
+      // private mode: the intro simply plays again next time
+    }
+    const done = window.setTimeout(() => {
+      delete root.dataset.ndIntro
+      stage.setHold(false)
+    }, INTRO_TOTAL_MS)
+    return () => {
+      window.clearTimeout(done)
+      delete root.dataset.ndIntro
+      stage.setHold(false)
+    }
+  }, [])
+
   const renderVideoEmbed = () => {
     if (isLoadingVideo) {
       return <div className="aspect-video w-full animate-pulse rounded-sm bg-moss/60" />
@@ -95,28 +144,31 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
   return (
     <div className="min-h-screen text-cream">
       {/* ============ HERO — live at G-Fest ============ */}
-      <section className="relative flex min-h-[100svh] flex-col overflow-hidden px-4 pb-12">
-        {/* zoomed and bottom-anchored so the band's faces sit above the text block */}
-        {/* the photo settles in as the logo lands */}
-        <motion.div
-          className="absolute inset-0 origin-bottom"
-          initial={{ scale: 1.07, opacity: 0.6 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 2.6, ease: [0.2, 0.7, 0.2, 1] }}
-        >
-          <Image
-            src="/band-photos/gfest-live.jpg"
-            alt="Northern Disconnection performing live on the riverfront stage at G-Fest"
-            fill
-            priority
-            sizes="100vw"
-            className="origin-bottom -translate-y-12 scale-[1.2] object-cover object-center"
-          />
-        </motion.div>
-        {/* light dusk wash so the type reads over the daylight photo */}
-        <div className="absolute inset-0 bg-[#0c2318]/15" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0c2318]/40 via-transparent to-[#0c2318]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_40%,_rgba(12,35,24,0.35)_100%)]" />
+      <section ref={heroRef} className="relative flex min-h-[100svh] flex-col overflow-hidden px-4 pb-12">
+        {/* the photo and its washes: one "plate" that develops over the landscape on first visit */}
+        <div className="hero-plate absolute inset-0">
+          {/* zoomed and bottom-anchored so the band's faces sit above the text block */}
+          {/* the photo settles in as the logo lands */}
+          <motion.div
+            className="absolute inset-0 origin-bottom"
+            initial={{ scale: 1.07, opacity: 0.6 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 2.6, ease: [0.2, 0.7, 0.2, 1] }}
+          >
+            <Image
+              src="/band-photos/gfest-live.jpg"
+              alt="Northern Disconnection performing live on the riverfront stage at G-Fest"
+              fill
+              priority
+              sizes="100vw"
+              className="origin-bottom -translate-y-12 scale-[1.2] object-cover object-center"
+            />
+          </motion.div>
+          {/* light dusk wash so the type reads over the daylight photo */}
+          <div className="absolute inset-0 bg-[#0c2318]/15" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0c2318]/40 via-transparent to-[#0c2318]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_40%,_rgba(12,35,24,0.35)_100%)]" />
+        </div>
 
         {/*
           Spacer that tracks the band's faces across aspect ratios. The photo
@@ -198,6 +250,11 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
       <section className="border-y-2 border-rust/40 bg-moss/40 px-4 py-5">
         <SubscribeForm />
       </section>
+
+      {/* ============ SCENIC OVERLOOK ============
+          Nothing here on purpose: a window onto the landscape behind the
+          site. Past it the camera folds back down onto the map. */}
+      <VistaWindow className="h-[58svh] sm:h-[76svh]" />
 
       {/* ============ LATEST VIDEO ============ */}
       <section className="relative mx-auto w-full max-w-4xl px-4 py-24">

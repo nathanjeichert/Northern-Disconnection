@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Music, Calendar, Home, Users } from 'lucide-react'
 import Image from 'next/image'
+import { useRouteTransition } from './transition/route-transition'
 
 const HIDE_SCROLL_THRESHOLD = 120
 
@@ -30,6 +31,9 @@ const navItems = {
 
 export function Navbar() {
   const pathname = usePathname()
+  // while a flight is under way, point at where we are going
+  const { target } = useRouteTransition()
+  const current = target ?? pathname
   const [isHidden, setIsHidden] = useState(false)
   const [isHovering, setIsHovering] = useState(false)
   const lastScrollY = useRef(0)
@@ -116,7 +120,7 @@ export function Navbar() {
 
           <div className="flex items-center space-x-6 sm:space-x-8">
             {Object.entries(navItems).map(([path, { name, icon: Icon }]) => {
-              const isActive = pathname === path
+              const isActive = current === path
               return (
                 <Link key={path} href={path} className="group relative">
                   <div className="flex items-center space-x-2">

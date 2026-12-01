@@ -250,6 +250,76 @@ body {
   }
 }
 
+/* Home intro: on the first visit of a session the hero photo develops out
+   of a halftone screen, over the landscape the backdrop is flying through.
+   Two offset dot lattices make a 45° screen; the dots swell until they
+   close. Purely CSS-timed, so the photo always arrives even if the script
+   that plays the flight never runs. */
+@property --hero-dot {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 12px;
+}
+
+html[data-nd-intro] .hero-plate {
+  --hero-cell: 13px;
+  -webkit-mask-image:
+    radial-gradient(circle at center, #000 var(--hero-dot), transparent calc(var(--hero-dot) + 1px)),
+    radial-gradient(circle at center, #000 var(--hero-dot), transparent calc(var(--hero-dot) + 1px));
+  mask-image:
+    radial-gradient(circle at center, #000 var(--hero-dot), transparent calc(var(--hero-dot) + 1px)),
+    radial-gradient(circle at center, #000 var(--hero-dot), transparent calc(var(--hero-dot) + 1px));
+  -webkit-mask-size: var(--hero-cell) var(--hero-cell);
+  mask-size: var(--hero-cell) var(--hero-cell);
+  -webkit-mask-position: 0 0, calc(var(--hero-cell) / 2) calc(var(--hero-cell) / 2);
+  mask-position: 0 0, calc(var(--hero-cell) / 2) calc(var(--hero-cell) / 2);
+  animation: hero-develop 1.7s linear 1.75s both;
+}
+
+@keyframes hero-develop {
+  from {
+    --hero-dot: 0.5px;
+  }
+  to {
+    --hero-dot: 7px;
+  }
+}
+
+/* Page-to-page travel (see app/components/transition/route-transition.tsx):
+   the old page lifts off the map, the new one settles onto it. No transform
+   is left on the stage at rest, so fixed-position children (modals) keep
+   the viewport as their containing block. */
+.page-stage[data-phase='out'] {
+  opacity: 0;
+  transform: translate3d(0, -16px, 0) scale(0.988);
+  transition: opacity 0.22s ease-in, transform 0.22s ease-in;
+  pointer-events: none;
+}
+
+.page-stage[data-phase='in'] {
+  animation: page-settle 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes page-settle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-stage[data-phase] {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition: none;
+  }
+}
+
 /* Remove Safari input shadow on mobile */
 input[type='text'],
 input[type='email'] {
