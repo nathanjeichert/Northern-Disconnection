@@ -29,6 +29,21 @@
       "description": "",
       "hasTickets": false,
       "soldOut": false
+    },
+    {
+      "date": "January 2nd, 2027",
+      "time": "8:00 PM",
+      "venue": "The Starry Plough",
+      "location": "Berkeley, CA",
+      "description": "Free show · 3101 Shattuck Ave",
+      "hasTickets": false,
+      "soldOut": false,
+      "poster": {
+        "src": "/posters/2027-01-02-starry-plough.jpg",
+        "width": 1600,
+        "height": 2000,
+        "alt": "Poster: a guitar whose neck is a redwood trunk, drawn as a constellation on a deep blue night sky, with a bird in stars overhead. Northern Disconnection, Saturday January 2nd, 8 PM, free show at The Starry Plough, 3101 Shattuck Ave, Berkeley."
+      }
     }
   ]
 }

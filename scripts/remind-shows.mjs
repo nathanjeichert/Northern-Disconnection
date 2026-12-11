@@ -22,6 +22,7 @@ import {
   daysUntilShow,
   showKey,
   renderEmail,
+  resolveEmailPosters,
   resendPost,
   resendGet,
   FROM,
@@ -44,7 +45,9 @@ const daysUntil = (show) => daysUntilShow(show.date)
 
 const reminderName = (show) => `Reminder | ${showKey(show)}`
 
-function buildEmail(show, days) {
+// Reminders go out long after the poster was deployed: one check, no waiting.
+async function buildEmail(show, days) {
+  ;[show] = await resolveEmailPosters([show], { verify: process.env.DRY_RUN !== '1' })
   const introText = `We've got a show soon, hope to see you there!`
   const introHtml = `We&rsquo;ve got a show soon, hope to see you there!`
   const subject =
@@ -75,7 +78,7 @@ for (const { show, days } of due) console.log(`  - ${show.date} | ${show.venue} 
 
 if (process.env.DRY_RUN === '1') {
   for (const { show, days } of due) {
-    const { subject, html, text } = buildEmail(show, days)
+    const { subject, html, text } = await buildEmail(show, days)
     const out = join(tmpdir(), `nd-reminder-${showKey(show).replace(/[^a-z0-9]+/gi, '-')}.html`)
     writeFileSync(out, html)
     console.log(`\nDRY RUN — no email sent.\nSubject: ${subject}\nPreview written to: ${out}\n\n--- text version ---\n${text}`)
@@ -101,7 +104,7 @@ for (const { show, days } of due) {
     console.log(`Already reminded: ${show.venue} (${show.date}) — skipping.`)
     continue
   }
-  const { subject, html, text } = buildEmail(show, days)
+  const { subject, html, text } = await buildEmail(show, days)
   const broadcast = await resendPost('/broadcasts', {
     name,
     audience_id: audienceId,

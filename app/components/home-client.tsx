@@ -8,6 +8,7 @@ import { Music, Calendar, Mail, MapPin } from 'lucide-react'
 import type { Show } from '@/types/content'
 import { getWeekday } from '@/lib/dates'
 import SubscribeForm from './subscribe-form'
+import { PosterThumb } from './show-poster'
 import HeroLogo from './hero/hero-logo'
 import Ornament from './ornament'
 
@@ -155,19 +156,27 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
             >
               <Link
                 href="/shows"
-                className="group block border-y-2 border-rust/60 bg-pine/40 px-6 py-4 backdrop-blur-sm transition-colors hover:bg-pine/60"
+                className="group flex items-center justify-center gap-4 border-y-2 border-rust/60 bg-pine/40 px-4 py-4 sm:gap-5 sm:px-6 backdrop-blur-sm transition-colors hover:bg-pine/60"
               >
-                <p className="eyebrow mb-1 text-gold">Next Show</p>
-                <p className="font-display text-xl text-cream sm:text-2xl">
-                  {nextShowWeekday ? `${nextShowWeekday}, ` : ''}
-                  {nextShow.date}
-                  {nextShow.time ? ` · ${nextShow.time}` : ''}
-                </p>
-                <p className="mt-1 flex items-center justify-center gap-1.5 text-sand">
-                  <MapPin size={15} className="shrink-0" />
-                  {nextShow.venue} — {nextShow.location}
-                  <span className="ml-1 text-rust transition-transform group-hover:translate-x-1">→</span>
-                </p>
+                {/* the show's poster, when it has one */}
+                <PosterThumb
+                  show={nextShow}
+                  displayWidth={64}
+                  className="w-12 -rotate-3 transition-transform duration-200 group-hover:rotate-0 sm:w-16"
+                />
+                <div className="min-w-0">
+                  <p className="eyebrow mb-1 text-gold">Next Show</p>
+                  <p className="font-display text-xl text-cream [text-wrap:balance] sm:text-2xl">
+                    {nextShowWeekday ? `${nextShowWeekday}, ` : ''}
+                    {nextShow.date}
+                    {nextShow.time ? ` · ${nextShow.time}` : ''}
+                  </p>
+                  <p className="mt-1 flex items-center justify-center gap-1.5 text-sand [text-wrap:balance]">
+                    <MapPin size={15} className="shrink-0" />
+                    {nextShow.venue} — {nextShow.location}
+                    <span className="ml-1 text-rust transition-transform group-hover:translate-x-1">→</span>
+                  </p>
+                </div>
               </Link>
             </motion.div>
           )}

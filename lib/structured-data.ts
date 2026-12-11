@@ -2,6 +2,7 @@
 // MusicGroup renders sitewide (layout); MusicEvent per upcoming show (/shows).
 import type { Show } from '@/types/content'
 import { isPastShow, parseShowDate } from '@/lib/dates'
+import { showPoster } from '@/lib/show-posters.mjs'
 import { baseUrl } from 'app/sitemap'
 
 export const BAND_ID = `${baseUrl}/#band`
@@ -74,13 +75,14 @@ export function musicEventJsonLd(show: Show) {
   if (!startDate) return null
 
   const [locality, region] = show.location.split(',').map((s) => s.trim())
+  const poster = showPoster(show)
 
   return {
     '@type': 'MusicEvent',
     name: `Northern Disconnection at ${show.venue}`,
     startDate,
     url: `${baseUrl}/shows`,
-    image: `${baseUrl}/band-photos/gfest-live.jpg`,
+    image: `${baseUrl}${poster ? poster.src : '/band-photos/gfest-live.jpg'}`,
     ...(show.description ? { description: show.description } : {}),
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     eventStatus: 'https://schema.org/EventScheduled',
