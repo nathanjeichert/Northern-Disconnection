@@ -532,50 +532,115 @@ html[data-press-immersive]:not([data-press-peek]) .site-nav {
   white-space: nowrap;
 }
 
-/* photos */
+/* photos: justified rows mounted on one cream card, like a contact sheet */
 .press-photos {
-  display: grid;
-  gap: 1.5rem;
+  --gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--gap);
+  background: var(--cream);
+  box-shadow: 8px 8px 0 rgba(215, 180, 138, 0.25);
 }
 
-@media (min-width: 768px) {
-  .press-photos {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
+.press-photos__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+}
+
+/* each li carries its photo's aspect ratio (--r and aspect-ratio); growing in
+   proportion to it gives a row's photos one height and fills the row */
+.press-photos__row li {
+  position: relative;
+  flex: var(--r) 1 0;
+  min-width: 0;
+}
+
+/* phones: a row may wrap onto two lines, so pictures don't shrink to stamps */
+@media (max-width: 639px) {
+  .press-photos__row {
+    flex-wrap: wrap;
+  }
+  .press-photos__row li {
+    flex-basis: calc(var(--r) * 105px);
   }
 }
 
 .press-photos__frame {
+  position: absolute;
+  inset: 0;
   display: block;
-  border: 8px solid var(--cream);
-  background: var(--cream);
-  box-shadow: 6px 6px 0 rgba(215, 180, 138, 0.25);
-  transition: transform 0.2s ease;
-}
-
-.press-photos__frame:hover {
-  transform: translate(-2px, -2px) rotate(-0.4deg);
+  overflow: hidden;
+  background: rgba(12, 35, 24, 0.12);
 }
 
 .press-photos__frame img {
-  display: block;
-  width: 100%;
-  height: 260px;
   object-fit: cover;
+  transition: transform 0.4s ease, filter 0.4s ease;
 }
 
-.press-photos__dl {
+.press-photos__frame:hover img,
+.press-photos__frame:focus-visible img {
+  transform: scale(1.03);
+  filter: brightness(0.82);
+}
+
+.press-photos__frame:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.press-photos__badge {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.75rem;
-  color: var(--rust);
-  font-size: 0.85rem;
+  gap: 0.35rem;
+  padding: 0.3rem 0.55rem;
+  background: rgba(12, 35, 24, 0.82);
+  color: var(--cream);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.press-photos__dl:hover {
-  color: var(--gold);
+.press-photos__frame:hover .press-photos__badge,
+.press-photos__frame:focus-visible .press-photos__badge {
+  opacity: 1;
+  transform: none;
+}
+
+/* touch screens have no hover: keep a small download mark visible */
+@media (hover: none) {
+  .press-photos__badge {
+    opacity: 1;
+    transform: none;
+    padding: 0.3rem;
+  }
+  .press-photos__badge span {
+    display: none;
+  }
+}
+
+.press-photos__all {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 2.25rem;
+  text-align: center;
+}
+
+.press-photos__all p {
+  color: var(--sand);
+  font-size: 0.9rem;
+  opacity: 0.85;
 }
 
 /* booking & tech */
@@ -729,7 +794,8 @@ html[data-press-immersive]:not([data-press-peek]) .site-nav {
     animation: none;
   }
   .press-intro__progress span,
-  .press-photos__frame,
+  .press-photos__frame img,
+  .press-photos__badge,
   .press-downloads a {
     transition: none;
   }
