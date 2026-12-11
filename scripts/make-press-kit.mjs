@@ -2,7 +2,7 @@
 // source art in public/press:
 //
 //   public/press/northern-disconnection-logos.zip   logo + mark, original and cream, SVG + PNG
-//   public/press/northern-disconnection-photos.zip  full-size press photos
+//   public/press/northern-disconnection-photos.zip  full-size photos
 //   public/press/northern-disconnection-one-sheet.pdf
 //   public/press/northern-disconnection-tech-rider.pdf  (example stage plot + input list)
 //

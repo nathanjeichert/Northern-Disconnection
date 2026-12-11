@@ -64,12 +64,16 @@
   },
   "photos": [
     { "file": "/press/photos/northern-disconnection-live-g-fest.jpg", "alt": "Northern Disconnection performing as a full band on a riverside festival stage at G-Fest", "width": 1744, "height": 902, "lead": true },
+    { "file": "/press/photos/northern-disconnection-guitar-laughing-g-fest.jpg", "alt": "Guitarist laughing mid-song on the G-Fest stage, playing a wooden electric guitar", "width": 1697, "height": 2000 },
+    { "file": "/press/photos/northern-disconnection-crowd-g-fest.jpg", "alt": "The band playing under a shade sail at G-Fest while the crowd dances in front of the stage", "width": 2000, "height": 1333 },
     { "file": "/press/photos/northern-disconnection-grass.jpg", "alt": "Two band members on a lawn with a red Nord keyboard", "width": 3013, "height": 3605 },
+    { "file": "/press/photos/northern-disconnection-keys.jpg", "alt": "Keyboard player in a tie-dye shirt singing behind a red Nord and an organ", "width": 2000, "height": 1333 },
+    { "file": "/press/photos/northern-disconnection-guitars-g-fest.jpg", "alt": "Two band members trading smiles on the G-Fest stage against a blue sky and rolling hills", "width": 2000, "height": 1528 },
     { "file": "/press/photos/northern-disconnection-guitar-g-fest.jpg", "alt": "Guitarist in a flat cap and sunglasses playing a wooden electric guitar at G-Fest", "width": 1500, "height": 791 }
   ],
   "downloads": [
     { "label": "One-sheet", "file": "/press/northern-disconnection-one-sheet.pdf", "kind": "PDF" },
-    { "label": "Press photos", "file": "/press/northern-disconnection-photos.zip", "kind": "ZIP" },
+    { "label": "Photos", "file": "/press/northern-disconnection-photos.zip", "kind": "ZIP" },
     { "label": "Logos", "file": "/press/northern-disconnection-logos.zip", "kind": "ZIP" },
     { "label": "Tech rider & stage plot", "file": "/press/northern-disconnection-tech-rider.pdf", "kind": "PDF" }
   ],

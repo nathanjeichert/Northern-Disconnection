@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import type { CSSProperties } from 'react'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -33,6 +34,49 @@ const stagePlotSvg = fs.readFileSync(path.join(process.cwd(), 'public/press/stag
 
 const CONTENT_ID = 'press-kit'
 const leadPhoto = press.photos.find((p) => p.lead) ?? press.photos[0]
+
+// The photo collage: justified rows, every photo in a row the same height and
+// each row spanning the full width. The photos are split, in order, into the
+// rows whose widths are most even, about five landscape frames' worth of width
+// per row (the order in press.json decides what sits next to what).
+type Photo = (typeof press.photos)[number]
+const ratio = (p: Photo) => p.width / p.height
+
+function collageRows(photos: Photo[], perRow = 5): Photo[][] {
+  const total = photos.reduce((sum, p) => sum + ratio(p), 0)
+  const count = Math.max(1, Math.min(photos.length, Math.round(total / perRow)))
+  const target = total / count
+  // best[i][k]: the least squared deviation from `target` for photos i.. in k rows
+  const best: { cost: number; cut: number }[][] = []
+  for (let i = photos.length; i >= 0; i--) {
+    best[i] = []
+    for (let k = 0; k <= count; k++) {
+      if (k === 0) {
+        best[i][k] = { cost: i === photos.length ? 0 : Infinity, cut: -1 }
+        continue
+      }
+      let choice = { cost: Infinity, cut: -1 }
+      let width = 0
+      for (let j = i + 1; j <= photos.length; j++) {
+        width += ratio(photos[j - 1])
+        const cost = (width - target) ** 2 + best[j][k - 1].cost
+        if (cost < choice.cost) choice = { cost, cut: j }
+      }
+      best[i][k] = choice
+    }
+  }
+  const rows: Photo[][] = []
+  for (let i = 0, k = count; k > 0; k--) {
+    const j = best[i][k].cut
+    rows.push(photos.slice(i, j))
+    i = j
+  }
+  return rows
+}
+
+const photoRows = collageRows(press.photos)
+const photosZip = press.downloads.find((d) => d.file.endsWith('-photos.zip'))!
+const photosZipMb = (fs.statSync(path.join(process.cwd(), 'public', photosZip.file)).size / 1e6).toFixed(1)
 
 function SectionHead({ eyebrow, title }: { eyebrow?: string; title: string }) {
   return (
@@ -158,20 +202,46 @@ export default function PressPage() {
 
           {/* ============ PHOTOS ============ */}
           <section className="press-section">
-            <SectionHead eyebrow="Photos" title="Press photos" />
-            <ul className="press-photos">
-              {press.photos.map((photo) => (
-                <li key={photo.file}>
-                  <a href={photo.file} download className="press-photos__frame" aria-label={`Download full-size photo: ${photo.alt}`}>
-                    <Image src={photo.file} alt={photo.alt} width={photo.width} height={photo.height} sizes="(min-width: 768px) 320px, 100vw" />
-                  </a>
-                  <a href={photo.file} download className="press-photos__dl">
-                    <Download size={13} />
-                    {photo.width} × {photo.height} JPG
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <SectionHead title="Photos" />
+            <div className="press-photos">
+              {photoRows.map((row) => {
+                const rowRatio = row.reduce((sum, p) => sum + ratio(p), 0)
+                return (
+                  <ul key={row[0].file} className="press-photos__row">
+                    {row.map((photo) => {
+                      const share = ratio(photo) / rowRatio
+                      return (
+                        <li key={photo.file} style={{ '--r': ratio(photo), aspectRatio: `${photo.width} / ${photo.height}` } as CSSProperties}>
+                          <a href={photo.file} download className="press-photos__frame" aria-label={`Download full-size photo: ${photo.alt}`}>
+                            <Image
+                              src={photo.file}
+                              alt={photo.alt}
+                              fill
+                              sizes={`(min-width: 1056px) ${Math.round(1000 * share)}px, ${Math.max(50, Math.round(100 * share))}vw`}
+                            />
+                            <span className="press-photos__badge" aria-hidden="true">
+                              <Download size={13} />
+                              <span>
+                                {photo.width} × {photo.height}
+                              </span>
+                            </span>
+                          </a>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )
+              })}
+            </div>
+            <div className="press-photos__all">
+              <a href={photosZip.file} download className="retro-button">
+                <Download size={16} />
+                Download all photos
+              </a>
+              <p>
+                {press.photos.length} full-size JPGs · {photosZipMb} MB ZIP · or click any photo to save it on its own
+              </p>
+            </div>
           </section>
 
           <Ornament className="my-16" />
@@ -194,7 +264,7 @@ export default function PressPage() {
                   <dd>{press.booking.tech}</dd>
                 </div>
                 <div>
-                  <dt className="eyebrow">Inputs</dt>
+                  <dt className="eyebrow">Typical inputs list</dt>
                   <dd>
                     <table className="press-inputs">
                       <tbody>
