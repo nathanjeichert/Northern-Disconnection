@@ -19,13 +19,13 @@ interface PosterThumbProps {
   show: Show
   /** Makes the thumbnail a button; without it the thumbnail is decoration. */
   onOpen?: () => void
-  /** Rendered width in CSS px, for picking the image size. */
-  displayWidth?: number
+  /** How wide it renders, as an <img sizes> value (e.g. "96px"), for picking the image size. */
+  sizes?: string
   /** Width and tilt (e.g. "w-24 rotate-2"). */
   className?: string
 }
 
-export function PosterThumb({ show, onOpen, displayWidth = 96, className = '' }: PosterThumbProps) {
+export function PosterThumb({ show, onOpen, sizes = '96px', className = '' }: PosterThumbProps) {
   const poster = showPoster(show)
   if (!poster) return null
 
@@ -38,7 +38,7 @@ export function PosterThumb({ show, onOpen, displayWidth = 96, className = '' }:
       alt=""
       width={poster.width}
       height={poster.height}
-      sizes={`${displayWidth}px`}
+      sizes={sizes}
       className="block h-auto w-full"
     />
   )
