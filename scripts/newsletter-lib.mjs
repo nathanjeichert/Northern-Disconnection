@@ -2,6 +2,7 @@
 // scripts and the /api/subscribe welcome email all render through the same
 // chrome (masthead, card, footer) and Resend plumbing here.
 import { parseShowDate } from '../lib/show-dates.mjs'
+import { posterAlt, posterEmailSrc, showPoster } from '../lib/show-posters.mjs'
 
 export const SITE_URL = 'https://www.northerndisconnection.com'
 export const FROM = 'Northern Disconnection <shows@northerndisconnection.com>'
@@ -67,10 +68,81 @@ export function escapeHtml(s) {
     .replaceAll('"', '&quot;')
 }
 
+// ── Show posters ────────────────────────────────────────────────────────────
+// A show with poster art (the `poster` field in shows.json) gets the poster in
+// its emails. The image is served by the website, so an email must not go out
+// pointing at a file the site isn't serving yet — the announcement runs on the
+// same push that adds the poster, usually a minute or two ahead of the deploy.
+// resolveEmailPosters() settles that: it returns the shows with `posterUrl`
+// set to an image that is (or, unverified, should be) live, and the renderers
+// only ever show a poster through that field.
+
+async function isLiveImage(url) {
+  try {
+    const res = await fetch(url, { method: 'HEAD', redirect: 'follow' })
+    return res.ok && (res.headers.get('content-type') ?? '').startsWith('image/')
+  } catch {
+    return false
+  }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * @param {object[]} shows
+ * @param {{ verify?: boolean, waitMs?: number, pollMs?: number, log?: (line: string) => void }} [options]
+ *   verify: check each image over HTTP (off for dry runs, which then assume
+ *   the email-size copy exists). waitMs: how long to wait for a poster that
+ *   isn't live yet — its deploy may still be building — before sending
+ *   without it.
+ */
+export async function resolveEmailPosters(shows, { verify = true, waitMs = 0, pollMs = 15_000, log = console.log } = {}) {
+  const deadline = Date.now() + waitMs
+  const resolved = []
+  for (const show of shows) {
+    const poster = showPoster(show)
+    if (!poster) {
+      resolved.push(show)
+      continue
+    }
+    const fullUrl = `${SITE_URL}${poster.src}`
+    const emailUrl = `${SITE_URL}${posterEmailSrc(poster)}`
+    if (!verify) {
+      resolved.push({ ...show, posterUrl: emailUrl })
+      continue
+    }
+    // the full-size file going live is the sign the deploy has landed
+    let live = await isLiveImage(fullUrl)
+    while (!live && Date.now() < deadline) {
+      log(`Poster for ${show.venue} isn't live yet (${fullUrl}) — waiting for the deploy…`)
+      await sleep(Math.min(pollMs, Math.max(0, deadline - Date.now())))
+      live = await isLiveImage(fullUrl)
+    }
+    if (!live) {
+      log(`Poster for ${show.venue} never came up at ${fullUrl} — sending without it.`)
+      resolved.push(show)
+      continue
+    }
+    // prefer the lighter email copy; a hand-added poster may only have the full file
+    resolved.push({ ...show, posterUrl: (await isLiveImage(emailUrl)) ? emailUrl : fullUrl })
+  }
+  return resolved
+}
+
+function renderPosterHtml(show) {
+  if (!show.posterUrl) return ''
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">
+      <tr><td align="center">
+        <a href="${SITE_URL}/shows" style="text-decoration:none;"><img src="${escapeHtml(show.posterUrl)}" width="400" alt="${escapeHtml(posterAlt(show))}" style="display:block;width:100%;max-width:400px;height:auto;border:2px solid ${LIGHT.ink};color:${LIGHT.soft};font-size:14px;font-style:italic;line-height:1.5;" /></a>
+      </td></tr>
+    </table>`
+}
+
 export function renderShowHtml(show) {
   const weekday = parseShowDate(show.date)?.toLocaleDateString('en-US', { weekday: 'long' })
   const dateLine = [weekday, show.date].filter(Boolean).join(', ')
-  return `
+  return `${renderPosterHtml(show)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
       <tr><td style="border-left:3px solid ${LIGHT.gold};padding:2px 0 2px 18px;">
         <p class="nd-date" style="margin:0;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:${LIGHT.date};">${escapeHtml(dateLine)}${show.time ? ` &middot; ${escapeHtml(show.time)}` : ''}</p>
@@ -87,6 +159,7 @@ export function showTextLine(s) {
     `${[weekday, s.date].filter(Boolean).join(', ')}${s.time ? ` · ${s.time}` : ''}`,
     `${s.venue} — ${s.location}`,
     s.description || null,
+    s.posterUrl ? `Poster: ${SITE_URL}${showPoster(s)?.src ?? ''}` : null,
     '',
   ].filter((l) => l !== null).join('\n')
 }
@@ -178,6 +251,7 @@ export function renderChrome({ eyebrow, preheader, bodyHtml, footerLines }) {
 // Builds the full multipart (HTML + text) email around a set of shows.
 // `eyebrow` is the small uppercase label under the masthead (e.g. "Show Alert").
 // `introHtml` / `introText` are the one-line lead-in above the show cards.
+// A show's poster appears only if the show came through resolveEmailPosters().
 export function renderEmail({ subject, eyebrow, introHtml, introText, shows }) {
   const bodyHtml = `
               <p class="nd-ink" style="margin:0 0 22px;font-size:17px;color:${LIGHT.ink};">${introHtml}</p>

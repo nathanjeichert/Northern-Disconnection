@@ -9,6 +9,8 @@ import SubscribeForm from '@/app/components/subscribe-form'
 import Ornament from '@/app/components/ornament'
 import ShowFlyerModal from '@/app/components/show-flyer-modal'
 import AddToCalendar from '@/app/components/add-to-calendar'
+import { PosterThumb, ShowPosterModal } from '@/app/components/show-poster'
+import { showPoster } from '@/lib/show-posters.mjs'
 
 interface ShowsPageProps {
   title: string
@@ -17,7 +19,9 @@ interface ShowsPageProps {
 }
 
 export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPageProps) {
+  // sharing a show: its own poster when it has one, else a generated flyer
   const [flyerShow, setFlyerShow] = useState<Show | null>(null)
+  const [posterShow, setPosterShow] = useState<Show | null>(null)
 
   return (
     <div className="min-h-screen px-4 pb-24 pt-32">
@@ -45,6 +49,7 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
             const parts = getDateParts(show)
             const weekday = getWeekday(show)
             const isNext = index === nextShowIndex
+            const hasPoster = showPoster(show) !== null
 
             return (
               <motion.article
@@ -62,7 +67,7 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
                 )}
 
                 <div
-                  className={`ticket-stub flex flex-col gap-5 border-2 p-6 transition-colors sm:flex-row sm:items-center sm:gap-8 ${
+                  className={`ticket-stub relative flex flex-col gap-5 border-2 p-6 transition-colors sm:flex-row sm:items-center sm:gap-8 ${
                     isNext
                       ? 'border-gold/70 bg-moss/50 shadow-[6px_6px_0_rgba(233,185,73,0.25)]'
                       : 'border-rust/30 bg-pine/40 hover:border-rust/60 hover:bg-moss/30'
@@ -80,7 +85,12 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
                       </div>
                     </div>
                   ) : (
-                    <div className="shrink-0 sm:w-32 sm:border-r-2 sm:border-dashed sm:border-rust/40 sm:pr-8 sm:text-center">
+                    <div
+                      className={`shrink-0 sm:w-32 sm:border-r-2 sm:border-dashed sm:border-rust/40 sm:pr-8 sm:text-center ${
+                        // keep clear of the poster tacked to the corner on phones
+                        hasPoster ? 'min-h-[5.5rem] pr-20 sm:min-h-0' : ''
+                      }`}
+                    >
                       <p className="font-display text-2xl text-cream">{show.date}</p>
                     </div>
                   )}
@@ -107,14 +117,21 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
                       {parts && <AddToCalendar show={show} />}
                       <button
                         type="button"
-                        onClick={() => setFlyerShow(show)}
+                        onClick={() => (hasPoster ? setPosterShow(show) : setFlyerShow(show))}
                         className="inline-flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-[0.2em] text-rust/80 transition-colors hover:text-gold"
                       >
                         <Share2 size={14} className="shrink-0" />
-                        Share Flyer
+                        {hasPoster ? 'Share Poster' : 'Share Flyer'}
                       </button>
                     </div>
                   </div>
+
+                  {/* Poster art, tacked to the corner on phones and set beside the details from sm up */}
+                  <PosterThumb
+                    show={show}
+                    onOpen={() => setPosterShow(show)}
+                    className="absolute right-6 top-6 w-[4.25rem] rotate-2 sm:static sm:w-24"
+                  />
 
                   {/* Tickets / status */}
                   {(show.soldOut || show.hasTickets) && (
@@ -149,6 +166,7 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
       </div>
 
       {flyerShow && <ShowFlyerModal show={flyerShow} onClose={() => setFlyerShow(null)} />}
+      {posterShow && <ShowPosterModal show={posterShow} onClose={() => setPosterShow(null)} />}
     </div>
   )
 }

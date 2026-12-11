@@ -13,6 +13,8 @@
 //   BEFORE_REF / AFTER_REF — git refs to diff (default HEAD^ / HEAD)
 //   BEFORE_FILE / AFTER_FILE — file paths that override git refs (for testing)
 //   DRY_RUN=1 — render the email to a temp file and print it, don't send
+//   POSTER_WAIT_MINUTES — how long to wait for a new show's poster image to go
+//     live on the site before sending without it (default 10)
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,6 +24,7 @@ import {
   isPastShow,
   showKey,
   renderEmail,
+  resolveEmailPosters,
   resendPost,
   FROM,
   REPLY_TO,
@@ -97,19 +100,25 @@ if (newShows.length === 0) {
 console.log(`New upcoming show(s) detected:`)
 for (const s of newShows) console.log(`  - ${s.date} | ${s.venue} | ${s.location}`)
 
-const { subject, html, text } = buildEmail(newShows)
-
-if (process.env.DRY_RUN === '1') {
-  const out = join(tmpdir(), 'nd-announce-preview.html')
-  writeFileSync(out, html)
-  console.log(`\nDRY RUN — no email sent.\nSubject: ${subject}\nPreview written to: ${out}\n\n--- text version ---\n${text}`)
+const dryRun = process.env.DRY_RUN === '1'
+const apiKey = process.env.RESEND_API_KEY
+const audienceId = process.env.RESEND_AUDIENCE_ID
+if (!dryRun && (!apiKey || !audienceId)) {
+  console.log('RESEND_API_KEY / RESEND_AUDIENCE_ID not set — skipping send (newsletter not configured yet).')
   process.exit(0)
 }
 
-const apiKey = process.env.RESEND_API_KEY
-const audienceId = process.env.RESEND_AUDIENCE_ID
-if (!apiKey || !audienceId) {
-  console.log('RESEND_API_KEY / RESEND_AUDIENCE_ID not set — skipping send (newsletter not configured yet).')
+// A poster added in this same push is served by the site only once the deploy
+// finishes, so give it time to come up before the email points at it.
+const posterWaitMs = Number(process.env.POSTER_WAIT_MINUTES ?? 10) * 60_000
+const { subject, html, text } = buildEmail(
+  await resolveEmailPosters(newShows, { verify: !dryRun, waitMs: posterWaitMs }),
+)
+
+if (dryRun) {
+  const out = join(tmpdir(), 'nd-announce-preview.html')
+  writeFileSync(out, html)
+  console.log(`\nDRY RUN — no email sent.\nSubject: ${subject}\nPreview written to: ${out}\n\n--- text version ---\n${text}`)
   process.exit(0)
 }
 

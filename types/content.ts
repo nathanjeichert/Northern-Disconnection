@@ -1,3 +1,11 @@
+// Poster art for a show; written by scripts/add-show-poster.mjs.
+export interface ShowPoster {
+  src: string; // site path under public/, e.g. "/posters/2027-01-02-starry-plough.jpg"
+  width: number;
+  height: number;
+  alt?: string;
+}
+
 export interface Show {
   date: string;
   time: string;
@@ -7,6 +15,7 @@ export interface Show {
   hasTickets: boolean;
   ticketsUrl?: string;
   soldOut: boolean;
+  poster?: ShowPoster;
 }
 
 export interface ShowsContent {

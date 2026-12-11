@@ -23,6 +23,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Edit `content/shows.json` (locally or via GitHub's web UI) — Vercel redeploys automatically. Dates are written like `"June 26th, 2026"`; shows are sorted chronologically and the next upcoming one is highlighted automatically.
 
+A show with poster art: add the show, then run `node scripts/add-show-poster.mjs poster.pdf --date "January 2nd, 2027"`. The poster then appears on the show's card, in its share dialog, on the home page banner and in the show's emails.
+
 ### Updating the Featured Video
 
 `/api/youtube/latest` reads the channel RSS feed and falls back to `FALLBACK_VIDEO_ID` in `app/api/youtube/latest/route.ts` when the feed is unavailable.
