@@ -12,6 +12,43 @@ import AddToCalendar from '@/app/components/add-to-calendar'
 import { PosterThumb, ShowPosterModal } from '@/app/components/show-poster'
 import { showPoster } from '@/lib/show-posters.mjs'
 
+/*
+  How much room a show's poster gets on its card. The shorter the list, the
+  more of the page the art can have: a lone show's poster is the feature of
+  its card, a few shows get a medium print, and a long list keeps to
+  thumbnails so the dates stay scannable.
+
+  `poster` sizes and places the thumbnail, `sizes` tells the browser how wide
+  that is, and `stub` keeps an undated show's text clear of a corner thumbnail
+  on phones.
+*/
+const POSTER_LAYOUTS = {
+  // in the flow below the details on phones, a large print beside them from sm up
+  feature: {
+    poster:
+      'order-last w-full max-w-[20rem] self-center rotate-1 sm:order-none sm:w-40 sm:self-auto md:w-56 lg:w-64',
+    sizes: '(min-width: 1024px) 256px, (min-width: 768px) 224px, (min-width: 640px) 160px, min(20rem, calc(100vw - 5.25rem))',
+    stub: '',
+  },
+  // tacked to the card's corner on phones, set beside the details from sm up
+  medium: {
+    poster: 'absolute right-6 top-6 w-20 rotate-2 sm:static sm:w-28 md:w-36',
+    sizes: '(min-width: 768px) 144px, (min-width: 640px) 112px, 80px',
+    stub: 'min-h-[6.25rem] pr-24 sm:min-h-0',
+  },
+  compact: {
+    poster: 'absolute right-6 top-6 w-[4.25rem] rotate-2 sm:static sm:w-[6.5rem]',
+    sizes: '(min-width: 640px) 104px, 68px',
+    stub: 'min-h-[5.5rem] pr-20 sm:min-h-0',
+  },
+} as const
+
+function posterLayout(showCount: number) {
+  if (showCount <= 1) return POSTER_LAYOUTS.feature
+  if (showCount <= 3) return POSTER_LAYOUTS.medium
+  return POSTER_LAYOUTS.compact
+}
+
 interface ShowsPageProps {
   title: string
   shows: Show[]
@@ -22,6 +59,7 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
   // sharing a show: its own poster when it has one, else a generated flyer
   const [flyerShow, setFlyerShow] = useState<Show | null>(null)
   const [posterShow, setPosterShow] = useState<Show | null>(null)
+  const layout = posterLayout(shows.length)
 
   return (
     <div className="min-h-screen px-4 pb-24 pt-32">
@@ -87,8 +125,7 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
                   ) : (
                     <div
                       className={`shrink-0 sm:w-32 sm:border-r-2 sm:border-dashed sm:border-rust/40 sm:pr-8 sm:text-center ${
-                        // keep clear of the poster tacked to the corner on phones
-                        hasPoster ? 'min-h-[5.5rem] pr-20 sm:min-h-0' : ''
+                        hasPoster ? layout.stub : ''
                       }`}
                     >
                       <p className="font-display text-2xl text-cream">{show.date}</p>
@@ -126,11 +163,12 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
                     </div>
                   </div>
 
-                  {/* Poster art, tacked to the corner on phones and set beside the details from sm up */}
+                  {/* Poster art, sized by how many shows are listed */}
                   <PosterThumb
                     show={show}
                     onOpen={() => setPosterShow(show)}
-                    className="absolute right-6 top-6 w-[4.25rem] rotate-2 sm:static sm:w-24"
+                    className={layout.poster}
+                    sizes={layout.sizes}
                   />
 
                   {/* Tickets / status */}

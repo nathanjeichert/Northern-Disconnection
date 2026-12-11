@@ -57,7 +57,7 @@ When a show has real poster art, attach it and everything that presents the show
 
 The script (needs `pdftoppm` for PDFs) writes `public/posters/<date>-<venue>.jpg` (full size, long edge 2000px) and `-email.jpg` (960px wide), and sets the show's `poster` field (`{ src, width, height, alt }`, type `ShowPoster`). `lib/show-posters.mjs` holds the shared helpers (site + newsletter scripts). A show with a `poster` gets:
 
-- `/shows` — a thumbnail on the card and "Share Poster" in place of "Share Flyer"; both open `ShowPosterModal` (`app/components/show-poster.tsx`: full poster, Download, native Share of the image file). Shows without one keep the generated flyers.
+- `/shows` — a thumbnail on the card and "Share Poster" in place of "Share Flyer"; both open `ShowPosterModal` (`app/components/show-poster.tsx`: full poster, Download, native Share of the image file). Shows without one keep the generated flyers. The card poster is sized by how many shows are listed (`POSTER_LAYOUTS` in `app/shows/shows-client.tsx`): one show — a large print beside the details (full card width below them on phones); 2–3 — medium; 4+ — thumbnails.
 - Home — the thumbnail in the "Next Show" banner (`PosterThumb`).
 - Emails — the poster above the show's details in announcements and reminders. `resolveEmailPosters()` in `newsletter-lib.mjs` only includes an image the site is already serving; the announcement waits up to 10 minutes (`POSTER_WAIT_MINUTES`) for the deploy that carries a new poster, then sends without it.
 - Structured data — the MusicEvent `image`.

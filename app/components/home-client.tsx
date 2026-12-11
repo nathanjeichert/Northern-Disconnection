@@ -161,7 +161,7 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
                 {/* the show's poster, when it has one */}
                 <PosterThumb
                   show={nextShow}
-                  displayWidth={64}
+                  sizes="64px"
                   className="w-12 -rotate-3 transition-transform duration-200 group-hover:rotate-0 sm:w-16"
                 />
                 <div className="min-w-0">
