@@ -102,15 +102,17 @@ export function Navbar() {
             >
               <Image
                 src="/logonotext.svg"
-                alt="Northern Disconnection logo — a guitar growing into a redwood"
+                alt="Northern Disconnection logo, a guitar growing into a redwood"
                 width={36}
                 height={107}
                 priority
                 className="logo-cream h-12 w-auto object-contain"
               />
             </motion.div>
-            <span className="font-display text-lg leading-tight text-cream transition-colors group-hover:text-gold sm:text-xl">
-              Northern Disconnection
+            {/* The hand-lettered wordmark from the home page logo, set on one line (stacked on phones) */}
+            <span className="nav-wordmark" role="img" aria-label="Northern Disconnection">
+              <span className="nav-wordmark__line nav-wordmark__line--northern" />
+              <span className="nav-wordmark__line nav-wordmark__line--disconnection" />
             </span>
           </Link>
 

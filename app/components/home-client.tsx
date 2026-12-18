@@ -173,7 +173,7 @@ export default function HomeClient({ nextShow }: HomeClientProps) {
                   </p>
                   <p className="mt-1 flex items-center justify-center gap-1.5 text-sand [text-wrap:balance]">
                     <MapPin size={15} className="shrink-0" />
-                    {nextShow.venue} — {nextShow.location}
+                    {nextShow.venue}, {nextShow.location}
                     <span className="ml-1 text-rust transition-transform group-hover:translate-x-1">→</span>
                   </p>
                 </div>

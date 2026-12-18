@@ -318,7 +318,7 @@ function museum(sc: StyleContext, look: Rng) {
   let y = (placed.length ? placed[placed.length - 1].bottom : plTop) + 30
   k.fillRect(w / 2 - 60, y - 14, 120, 1.2)
   // legend: two columns of numbered entries
-  const entries = pins.map((p) => `${p.n}  ${p.year} — ${p.label}`)
+  const entries = pins.map((p) => `${p.n}  ${p.year}: ${p.label}`)
   const colW = (w - 2 * m) / 2
   const half = Math.ceil(entries.length / 2)
   const legendSize = fitSize(ctx, entries.reduce((a, b) => (a.length > b.length ? a : b)), legendSpec, colW - 30, 22)

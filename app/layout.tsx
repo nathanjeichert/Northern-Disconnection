@@ -1,6 +1,6 @@
 import './global.css'
 import type { Metadata } from 'next'
-import { Fraunces, Alegreya_Sans } from 'next/font/google'
+import { Rokkitt, Alegreya_Sans } from 'next/font/google'
 import { Navbar } from './components/nav'
 import Footer from './components/footer'
 import MotionProvider from './components/motion-provider'
@@ -10,10 +10,9 @@ import { SpeedInsights } from '@vercel/speed-insights/next'
 import { baseUrl } from './sitemap'
 import { musicGroupJsonLd } from '@/lib/structured-data'
 
-const fraunces = Fraunces({
+const rokkitt = Rokkitt({
   subsets: ['latin'],
   variable: '--font-display',
-  axes: ['SOFT', 'WONK', 'opsz'],
 })
 
 const alegreyaSans = Alegreya_Sans({
@@ -24,7 +23,7 @@ const alegreyaSans = Alegreya_Sans({
 })
 
 const description =
-  'Northern Disconnection plays psychedelic americana around the San Francisco Bay Area — original songs alongside the music of the Grateful Dead, CSNY, and Steely Dan.'
+  'Northern Disconnection plays psychedelic americana around the San Francisco Bay Area, playing original songs alongside the music of the Grateful Dead, CSNY, and Steely Dan.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
@@ -69,7 +68,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${fraunces.variable} ${alegreyaSans.variable}`}
+      className={`${rokkitt.variable} ${alegreyaSans.variable}`}
     >
       <body className="antialiased min-h-screen">
         <script

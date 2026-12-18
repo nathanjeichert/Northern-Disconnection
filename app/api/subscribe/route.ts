@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     if (rateLimited(ip)) {
       return NextResponse.json(
-        { error: 'Too many attempts — please try again in a few minutes.' },
+        { error: 'Too many attempts. Please try again in a few minutes.' },
         { status: 429 }
       )
     }
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
 
     if (!apiKey || !audienceId) {
       return NextResponse.json(
-        { error: 'Signups are temporarily offline — please try again soon.' },
+        { error: 'Signups are temporarily offline. Please try again soon.' },
         { status: 503 }
       )
     }
