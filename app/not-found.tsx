@@ -8,7 +8,7 @@ export default function NotFound() {
         This page wandered off the setlist
       </h1>
       <p className="mb-10 text-lg italic text-sand">
-        What a long, strange trip — but there&apos;s nothing here.
+        What a long, strange trip, but there&apos;s nothing here.
       </p>
       <Link href="/" className="retro-button">
         Back Home

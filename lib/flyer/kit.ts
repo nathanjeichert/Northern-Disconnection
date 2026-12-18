@@ -285,7 +285,7 @@ export function inset(box: Box, dx: number, dy = dx): Box {
 /* ------------------------------------------------------------------ */
 
 export interface Fonts {
-  /** Fraunces (variable, 100–900) — the site's display face. */
+  /** Rokkitt (variable, 100–900): the site's display face. */
   display: string
   /** Alegreya Sans 400/500/700/800 + italics — the site's body face. */
   body: string
@@ -1728,9 +1728,8 @@ export function path(build: (p: Path2D) => void): Path2D {
 
 /**
  * Libre Caslon Display's capital J descends below the baseline, which looks
- * wrong in an all-caps date ("JUNE", "JANUARY"). On canvas Fraunces renders
- * without its WONK alternates, so its J sits on the line — swap to it for
- * any caps string containing a J.
+ * wrong in an all-caps date ("JUNE", "JANUARY"). The display face's J (Rokkitt)
+ * sits on the line, so swap to it for any caps string containing a J.
  */
 export function jSafe(fonts: Fonts, text: string, spec: TypeSpec): TypeSpec {
   if (spec.family === fonts.caslon && /J/.test(text)) return { ...spec, family: fonts.display, weight: 400, tracking: (spec.tracking ?? 0) * 0.8 }

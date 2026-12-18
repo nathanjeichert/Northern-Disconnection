@@ -97,12 +97,6 @@ export default function ShowsClient({ title, shows, nextShowIndex }: ShowsPagePr
                 transition={{ delay: index * 0.08 }}
                 className="relative"
               >
-                {/* Badge sits outside the masked card so the punch holes can't clip it */}
-                {isNext && (
-                  <span className="absolute -top-3 left-5 z-10 bg-gold px-3 py-0.5 text-[0.65rem] font-bold uppercase tracking-[0.25em] text-pine">
-                    Next Show
-                  </span>
-                )}
 
                 <div
                   className={`ticket-stub relative flex flex-col gap-5 border-2 p-6 transition-colors sm:flex-row sm:items-center sm:gap-8 ${

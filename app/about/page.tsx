@@ -88,7 +88,7 @@ export default function AboutPage() {
         <section className="mx-auto max-w-3xl border-2 border-rust/40 bg-moss/30 px-8 py-10 text-center shadow-[8px_8px_0_rgba(215,180,138,0.2)]">
           <p className="eyebrow mb-3">Booking &amp; Inquiries</p>
           <p className="mb-6 text-lg text-sand">
-            Venues, festivals, and private events around the Bay Area — drop us a line.
+            Venues, festivals, and private events around the Bay Area. Drop us a line.
           </p>
           <a href="mailto:booking@northerndisconnection.com" className="retro-button">
             <Mail size={16} />

@@ -14,7 +14,7 @@ Next.js 16 (App Router, React 19, Turbopack) website for Northern Disconnection,
 
 - **Styling**: Tailwind CSS v4 plus custom utilities in `app/global.css`
 - **Animations**: Framer Motion
-- **Typography**: Fraunces (display, `--font-display`) and Alegreya Sans (body, `--font-body`), loaded via `next/font/google` in `app/layout.tsx`
+- **Typography**: Rokkitt (display slab, `--font-display`) and Alegreya Sans (body, `--font-body`), loaded via `next/font/google` in `app/layout.tsx`. The nav shows the band name as the hand-lettered wordmark (`public/logo/wordmark-*.png`, cut line by line from `logo-wordmark.png`), not as typed text. Site copy avoids em-dashes: use a comma, colon or period instead.
 - **Analytics**: Vercel Analytics & Speed Insights
 
 ### Theme System
@@ -47,7 +47,7 @@ Palette lives in `app/global.css` `:root` variables (`--pine`, `--cream`, `--rus
 
 ## Content
 
-The only dynamic content file is `content/shows.json`, loaded at build time by `lib/content.ts` (`getShowsContent()`). Edit the JSON (locally or via GitHub's web UI) and Vercel redeploys automatically. Dates are strings like `"June 26th, 2026"` (abbreviations like "Sept 5, 2026" work; a missing year means the next occurrence; anything unreadable, e.g. "TBA", is displayed as written and treated as undated); `lib/show-dates.mjs` parses them strictly (shared by the site via `lib/dates.ts` and by the newsletter scripts, so both always agree), and the site sorts them and finds the next upcoming show (home hero banner + shows page badge). Past shows drop off automatically: `/` and `/shows` filter out any show whose day is over in Pacific time and re-render hourly (`revalidate = 3600`), so a gig disappears the day after it happens with no edit or redeploy — the JSON entry itself can stay. Pushing new upcoming shows also triggers the subscriber announcement email (see Newsletter below).
+The only dynamic content file is `content/shows.json`, loaded at build time by `lib/content.ts` (`getShowsContent()`). Edit the JSON (locally or via GitHub's web UI) and Vercel redeploys automatically. Dates are strings like `"June 26th, 2026"` (abbreviations like "Sept 5, 2026" work; a missing year means the next occurrence; anything unreadable, e.g. "TBA", is displayed as written and treated as undated); `lib/show-dates.mjs` parses them strictly (shared by the site via `lib/dates.ts` and by the newsletter scripts, so both always agree), and the site sorts them and finds the next upcoming show (home hero banner + highlighted card on the shows page). Past shows drop off automatically: `/` and `/shows` filter out any show whose day is over in Pacific time and re-render hourly (`revalidate = 3600`), so a gig disappears the day after it happens with no edit or redeploy — the JSON entry itself can stay. Pushing new upcoming shows also triggers the subscriber announcement email (see Newsletter below).
 
 Rules for show entries:
 
