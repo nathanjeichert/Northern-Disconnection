@@ -5,7 +5,6 @@ import {
   type StackLine,
   type TypeSpec,
   apMonth,
-  clampParagraph,
   drawMark,
   drawType,
   drawWordmark,
@@ -19,7 +18,6 @@ import {
   paper,
   printLayer,
   rgba,
-  SITE_URL,
   woodGrain,
   jSafe,
 } from '../kit'
@@ -249,11 +247,6 @@ function drawTicket(sc: StyleContext, W: number, H: number, pal: TicketPalette, 
     { text: `No ${printNo}`, spec: { family: fonts.gothic, weight: 400, tracking: 0.14 }, size: story ? 64 : 52, gap: 10, tag: 'red' },
     { text: `${shortDate}  ·  ${copy.city.toUpperCase()}`, spec: jSafe(fonts, shortDate, { family: fonts.gothic, weight: 500, tracking: 0.2 }), size: story ? 26 : 22, gap: 10 },
   ]
-  clampParagraph(k, copy.description, { family: fonts.body, weight: 500, italic: true }, story ? 22 : 19, stub.w * 0.92, 2).forEach((d) =>
-    stubLines.push({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: story ? 22 : 19, gap: 3 }),
-  )
-  stubLines[stubLines.length - 1].gap = 10
-  stubLines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.gothic, weight: 500, tracking: 0.3 }, size: story ? 20 : 17 })
   fitStack(k, stubLines, stub, { align: 'center', valign: 'spread', maxSpreadGap: story ? 22 : 10 }).forEach((pl) =>
     drawType(pl.line.tag === 'red' ? r : k, pl.line.text, pl.left + pl.width / 2, pl.baseline, pl.line.spec, pl.size, 'center'),
   )

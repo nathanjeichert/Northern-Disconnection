@@ -7,7 +7,6 @@ import {
   type StackLine,
   type TypeSpec,
   Noise2D,
-  clampParagraph,
   drawMark,
   drawMarkSilhouette,
   drawType,
@@ -21,7 +20,6 @@ import {
   newLayer,
   paper,
   printLayer,
-  SITE_URL,
   starPath,
   textOnArc,
   useType,
@@ -169,11 +167,6 @@ export default function fillmore(sc: StyleContext) {
     { text: copy.venue, spec: { family: fonts.display, weight: 800, tracking: 0.01 }, size: story ? 78 : 64, gap: 12, tag: 'venue' },
     { text: [copy.location, copy.time].filter(Boolean).join('  •  ').toUpperCase(), spec: { family: fonts.body, weight: 800, tracking: 0.18 }, size: story ? 34 : 28, gap: 12, tag: 'where' },
   ]
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 500, italic: true }, 24, bill.w * 0.9, 2).forEach((d) =>
-    lines.push({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: story ? 28 : 24, gap: 4, tag: 'desc' }),
-  )
-  lines[lines.length - 1].gap = 14
-  lines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.body, weight: 800, tracking: 0.36 }, size: 18, tag: 'url' })
   const placed = fitStack(ctx, lines, bill, { align: 'center', valign: 'center' })
   placed.forEach((p) => {
     const x = p.left + p.width / 2

@@ -6,7 +6,6 @@ import {
   type TypeSpec,
   Noise2D,
   Separation,
-  clampParagraph,
   drawType,
   fitStack,
   grain,
@@ -23,7 +22,6 @@ import {
   ridgeLine,
   sampleRidge,
   shortTime,
-  SITE_URL,
   smoothPath,
   sparklePath,
   tint,
@@ -208,11 +206,10 @@ export default function park(sc: StyleContext) {
   const venueU = copy.venue.toUpperCase()
   const dateU = copy.dateLine.toUpperCase()
   const whereU = [copy.location.toUpperCase(), copy.time ? shortTime(copy.time).toUpperCase() : ''].filter(Boolean).join('   ·   ')
-  const descSpec: TypeSpec = { family: fonts.body, weight: 500, italic: true }
 
-  // Story: the bottom band is sized to hug its (larger) type, and a paper
-  // footer beneath it carries the URL, clear of the story UI. Post keeps its
-  // fixed bands.
+  // Story: the bottom band is sized to hug its (larger) type, with a plain
+  // paper footer beneath it to keep the type clear of the story UI. Post
+  // keeps its fixed bands.
   const footerH = story ? 150 : 0
   const storyPadX = 46
   const storyPadY = 44
@@ -221,22 +218,17 @@ export default function park(sc: StyleContext) {
   let botBandH = split ? 300 : 360
   if (story) {
     const tw = w - 2 * m - 2 * storyPadX - storyMarkCol
-    const descLines = clampParagraph(ctx, copy.description, descSpec, 28, tw * 0.94, 2).map(
-      (d): StackLine => ({ text: d, spec: descSpec, size: 28, gap: 6 }),
-    )
     storyLines = split
       ? [
           { text: dateU, spec: bandSpec(600, 0.1), size: 84, gap: 18, tag: 'accent' },
           { text: venueU, spec: bandSpec(700, 0.04), size: 104, gap: 16 },
           { text: whereU, spec: bandSpec(400, 0.2), size: 38, gap: 18, tag: 'accent' },
-          ...descLines,
         ]
       : [
           { text: 'NORTHERN DISCONNECTION', spec: bandSpec(700, 0.05), size: 100, gap: 18 },
           { text: dateU, spec: bandSpec(600, 0.1), size: 66, gap: 14, tag: 'accent' },
           { text: venueU, spec: bandSpec(600, 0.05), size: 76, gap: 14 },
           { text: whereU, spec: bandSpec(400, 0.2), size: 34, gap: 16, tag: 'accent' },
-          ...descLines,
         ]
     storyLines[storyLines.length - 1].gap = 0
     const natural = measureStack(ctx, storyLines, tw)
@@ -533,11 +525,6 @@ export default function park(sc: StyleContext) {
     return side === 'left' ? { ...box, x: box.x + mw + 30, w: box.w - mw - 30 } : { ...box, w: box.w - mw - 30 }
   }
 
-  const desc = (measure: number) =>
-    clampParagraph(ctx, copy.description, { family: fonts.body, weight: 500, italic: true }, 26, measure, 2).map(
-      (d): StackLine => ({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: 26, gap: 6 }),
-    )
-  const urlLine: StackLine = { text: SITE_URL.toUpperCase(), spec: bandSpec(500, 0.3), size: 19, tag: 'accent' }
 
   if (split) {
     const topBand: Box = { x: m, y: m, w: w - 2 * m, h: topBandH }
@@ -557,11 +544,8 @@ export default function park(sc: StyleContext) {
     const lines: StackLine[] = [
       { text: dateU, spec: bandSpec(600, 0.1), size: 74, gap: 16, tag: 'accent' },
       { text: venueU, spec: bandSpec(700, 0.04), size: 92, gap: 14 },
-      { text: whereU, spec: bandSpec(400, 0.2), size: 34, gap: 18, tag: 'accent' },
-      ...desc(bb.w * 0.9),
-      urlLine,
+      { text: whereU, spec: bandSpec(400, 0.2), size: 34, tag: 'accent' },
     ]
-    lines[lines.length - 2].gap = 20
     drawStack(lines, bb, measureStack(ctx, lines, bb.w) < bb.h * 0.8 ? 'center' : 'spread')
     }
   } else if (story) {
@@ -583,21 +567,9 @@ export default function park(sc: StyleContext) {
       { text: 'NORTHERN DISCONNECTION', spec: bandSpec(700, 0.05), size: 92, gap: 16 },
       { text: dateU, spec: bandSpec(600, 0.1), size: 58, gap: 12, tag: 'accent' },
       { text: venueU, spec: bandSpec(600, 0.05), size: 64, gap: 12 },
-      { text: whereU, spec: bandSpec(400, 0.2), size: 30, gap: 14, tag: 'accent' },
-      ...desc(withMark.w),
-      urlLine,
+      { text: whereU, spec: bandSpec(400, 0.2), size: 30, tag: 'accent' },
     ]
     drawStack(lines, withMark, 'center')
-  }
-
-  if (story) {
-    // the URL set in the paper footer, in the band's ink (or its text ink on light bands)
-    const footInk = pal.bandText ?? pal.band
-    const fy = h - m - footerH / 2
-    sep.paint(footInk, (c) => {
-      drawType(c, SITE_URL.toUpperCase(), w / 2, fy + 10, bandSpec(500, 0.34), 28, 'center')
-      c.fillRect(w / 2 - 60, fy - 30, 120, 2)
-    })
   }
 
   // tiny imprint in the paper margin

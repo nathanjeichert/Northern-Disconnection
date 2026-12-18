@@ -6,9 +6,11 @@
 // it reads the CURRENT content/shows.json and finds shows landing soon.
 //
 // Dedup: each show's reminder broadcast is named deterministically
-// ("Reminder | <date> | <venue>"). Before sending we list existing broadcasts
-// and skip any show that already has one — so the daily cron sends each show's
-// reminder exactly once (the first day it enters the window), never repeatedly.
+// ("Reminder | <date>|<venue> | id:<show id>", see reminderName() in
+// newsletter-lib.mjs). Before sending we list existing broadcasts and skip any
+// show that already has one (matched by id, or by day + venue name for older
+// reminders) — so the daily cron sends each show's reminder exactly once (the
+// first day it enters the window), even if the show is edited afterwards.
 //
 // Env:
 //   RESEND_API_KEY, RESEND_AUDIENCE_ID — required to send (no-op if missing)
@@ -21,6 +23,8 @@ import { join } from 'node:path'
 import {
   daysUntilShow,
   showKey,
+  reminderName,
+  alreadyReminded,
   renderEmail,
   resolveEmailPosters,
   resendPost,
@@ -42,8 +46,6 @@ function loadShows(file) {
 
 // Whole days from today (Pacific) to the show date. 0 = today, 7 = a week out.
 const daysUntil = (show) => daysUntilShow(show.date)
-
-const reminderName = (show) => `Reminder | ${showKey(show)}`
 
 // Reminders go out long after the poster was deployed: one check, no waiting.
 async function buildEmail(show, days) {
@@ -95,12 +97,12 @@ if (!apiKey || !audienceId) {
 
 // Fetch existing broadcasts once so we can skip shows already reminded.
 const existing = await resendGet('/broadcasts', apiKey)
-const existingNames = new Set((existing.data ?? []).map((b) => b.name))
+const existingNames = (existing.data ?? []).map((b) => b.name)
 
 let sent = 0
 for (const { show, days } of due) {
   const name = reminderName(show)
-  if (existingNames.has(name)) {
+  if (alreadyReminded(show, existingNames)) {
     console.log(`Already reminded: ${show.venue} (${show.date}) — skipping.`)
     continue
   }

@@ -2,11 +2,13 @@
 // content/shows.json. Run by .github/workflows/announce-shows.yml on push.
 //
 // Only genuinely NEW shows are announced: it diffs the file between two git
-// refs and keys shows by venue+date, so edits to existing entries (time,
-// description, typo fixes) never trigger an email. Past shows (the day after,
-// Pacific time) and undated ones ("TBA") are ignored — an undated show is
-// announced once its real date is filled in. All new shows in one push go out
-// as a single digest.
+// refs and pairs every show with its earlier entry (showsToAnnounce() in
+// newsletter-lib.mjs: by the show's stable `id`, else by day + venue name, else
+// by day or venue alone for an entry that changed), so editing a show that was
+// already listed (venue name, date, time, description, tickets, poster) never
+// emails anyone again. Past shows (the day after, Pacific time) and undated
+// ones ("TBA") are ignored — an undated show is announced once its real date
+// is filled in. All new shows in one push go out as a single digest.
 //
 // Env:
 //   RESEND_API_KEY, RESEND_AUDIENCE_ID — required to send (no-op if missing)
@@ -20,9 +22,8 @@ import { writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  parseShowDate,
-  isPastShow,
-  showKey,
+  showsToAnnounce,
+  duplicateIds,
   renderEmail,
   resolveEmailPosters,
   resendPost,
@@ -85,12 +86,10 @@ if (!before) {
   process.exit(0)
 }
 
-const known = new Set(before.map(showKey))
+for (const id of duplicateIds(after)) console.log(`Warning: more than one show has the id "${id}" — each show needs its own.`)
+
 // a show added on the day of the gig still announces; the day after it won't
-const newShows = after
-  .filter((s) => s.venue && s.date && !known.has(showKey(s)))
-  .filter((s) => parseShowDate(s.date) !== null && !isPastShow(s.date))
-  .sort((a, b) => (parseShowDate(a.date)?.getTime() ?? 0) - (parseShowDate(b.date)?.getTime() ?? 0))
+const newShows = showsToAnnounce(before, after)
 
 if (newShows.length === 0) {
   console.log('No new upcoming shows detected — no email sent.')

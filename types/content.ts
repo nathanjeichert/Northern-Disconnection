@@ -7,6 +7,9 @@ export interface ShowPoster {
 }
 
 export interface Show {
+  // Stable id, set once when the show is added ("2027-03-19-savoy-tivoli") and
+  // never changed: the newsletter uses it to know the show was already announced.
+  id?: string;
   date: string;
   time: string;
   venue: string;

@@ -7,7 +7,6 @@ import {
   type StackLine,
   type TypeSpec,
   apMonth,
-  clampParagraph,
   drawMark,
   drawMarkSilhouette,
   drawType,
@@ -25,7 +24,6 @@ import {
   paper,
   printLayer,
   shortTime,
-  SITE_URL,
   starPath,
   textWidth,
   tint,
@@ -138,8 +136,8 @@ export default function hatch(sc: StyleContext) {
     w: w - 2 * (frameInset + frameOuter + pad + 12),
     h: 0,
   }
-  // footer sits in the bottom of the frame
-  const footerH = 46
+  // a little breathing room above the bottom of the frame
+  const footerH = 16
   inner.h = h - inner.y - (frameInset + frameOuter + pad + footerH) - safeBottom * 0.55
 
   const topline = look.pick(TOPLINES)
@@ -160,10 +158,6 @@ export default function hatch(sc: StyleContext) {
     return fitLines(ctx, venueText, faceSet.venue, measure, 2, maxSize, 20).lines
   }
 
-  const descSpec = F.body(500, 0, true)
-  const descLines = (measure: number, size: number) =>
-    clampParagraph(ctx, copy.description, descSpec, size, measure, 2)
-
   // ---- compose --------------------------------------------------------
   const G = (n: number) => n * (story ? 1.15 : 1)
   const topSpec = F.gothic(600, 0.3)
@@ -175,8 +169,6 @@ export default function hatch(sc: StyleContext) {
     gap: G(16),
     tag: `${tag} where`,
   })
-  const descStack = (measure: number): StackLine[] =>
-    descLines(measure, 28).map((d) => ({ text: d, spec: descSpec, size: 28, gap: 8, tag: 'key desc' }))
   const venueStack = (maxSize: number, tag: string): StackLine[] => {
     const vl = venueLines(inner.w, maxSize).map((v) => ({ text: v, spec: faceSet.venue, size: maxSize, gap: G(10), tag }))
     vl[vl.length - 1].gap = G(18)
@@ -193,7 +185,7 @@ export default function hatch(sc: StyleContext) {
     lines.push({ text: tagline, spec: F.body(800, 0.32), size: 34, gap: G(34), tag: 'accent rule-after' })
     if (weekdayText) lines.push({ text: weekdayText, spec: faceSet.weekday, size: 116, measure: inner.w * 0.78, gap: G(14), tag: 'accent' })
     lines.push({ text: dateText, spec: faceSet.date, size: 250, gap: G(20), tag: 'key' })
-    lines.push(...venueStack(132, 'key'), whereLine('accent'), ...descStack(inner.w * 0.86))
+    lines.push(...venueStack(132, 'key'), whereLine('accent'))
     lines[lines.length - 1].gap = 0
     const topH = 34
     const gapA = G(24)
@@ -209,7 +201,7 @@ export default function hatch(sc: StyleContext) {
     lines.push({ text: topline, spec: topSpec, size: 46, gap: G(24), tag: 'stars-accent' })
     if (weekdayText) lines.push({ text: weekdayText, spec: faceSet.weekday, size: 104, measure: inner.w * 0.7, gap: G(12), tag: 'key' })
     lines.push({ text: dateText, spec: faceSet.date, size: 220, gap: G(18), tag: 'accent' })
-    lines.push(...venueStack(120, 'key'), whereLine('accent'), ...descStack(inner.w * 0.86))
+    lines.push(...venueStack(120, 'key'), whereLine('accent'))
     lines[lines.length - 1].gap = 0
     const natural = measureStack(ctx, lines, inner.w)
     const top = frameInset + frameOuter + 16 + safeTop * 0.35
@@ -224,7 +216,6 @@ export default function hatch(sc: StyleContext) {
     lines.push({ text: 'DISCONNECTION', spec: faceSet.band, size: 170, gap: G(34), tag: 'key rule-after' })
     lines.push(...venueStack(110, 'accent'))
     lines.push({ ...whereLine('key'), text: copy.location.toUpperCase() })
-    lines.push(...descStack(inner.w * 0.86))
     lines[lines.length - 1].gap = 0
     const natural = measureStack(ctx, lines, inner.w)
     const gapB = G(40)
@@ -275,16 +266,6 @@ export default function hatch(sc: StyleContext) {
     }
   })
 
-  // ---- footer ----------------------------------------------------------
-  const footY = h - frameInset - frameOuter - pad - 6 - safeBottom * 0.55
-  const footSpec = F.body(800, 0.24)
-  useType(ctx, footSpec, 22)
-  key.ctx.fillStyle = '#000'
-  drawType(key.ctx, SITE_URL.toUpperCase(), w / 2, footY, footSpec, 22, 'center')
-  const urlW = measureType(ctx, SITE_URL.toUpperCase(), footSpec, 22).width
-  starPath(accent.ctx, w / 2 - urlW / 2 - 26, footY - 8, 9, 3.8)
-  starPath(accent.ctx, w / 2 + urlW / 2 + 26, footY - 8, 9, 3.8)
-  accent.ctx.fill()
   // printer's imprint, tiny, in the frame margin
   drawType(key.ctx, `NORTHERN DISCONNECTION SHOW PRINT  ·  No. ${sc.printNo}`, w / 2, h - frameInset + 20 - 2, F.body(700, 0.2), 13, 'center')
 

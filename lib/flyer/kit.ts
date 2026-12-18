@@ -641,7 +641,8 @@ export function fitArcSize(
 /* Show copy                                                           */
 /* ------------------------------------------------------------------ */
 
-export const SITE_URL = 'northerndisconnection.com'
+// Flyers carry only the show's date, venue, place and time: never the
+// show's description text or the website address (Nathan, Dec 2026).
 
 export interface ShowCopy {
   weekday: string | null
@@ -662,7 +663,6 @@ export interface ShowCopy {
   city: string
   region: string
   time: string
-  description: string
   date: Date | null
 }
 
@@ -700,7 +700,6 @@ export function showCopy(show: Show): ShowCopy {
     city: city.trim(),
     region: rest.join(',').trim(),
     time: (show.time ?? '').trim(),
-    description: (show.description ?? '').trim(),
     date,
   }
 }
