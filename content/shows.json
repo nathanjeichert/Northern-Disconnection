@@ -44,6 +44,15 @@
         "height": 2000,
         "alt": "Poster: a guitar whose neck is a redwood trunk, drawn as a constellation on a deep blue night sky, with a bird in stars overhead. Northern Disconnection, Saturday January 2nd, 8 PM, free show at The Starry Plough, 3101 Shattuck Ave, Berkeley."
       }
+    },
+    {
+      "date": "March 19th, 2027",
+      "time": "10:00 PM",
+      "venue": "Savoy Tivoli",
+      "location": "San Francisco, CA",
+      "description": "Until 1 AM · North Beach",
+      "hasTickets": false,
+      "soldOut": false
     }
   ]
 }
