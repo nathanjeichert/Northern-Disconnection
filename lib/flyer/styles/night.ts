@@ -7,7 +7,6 @@ import {
   Noise2D,
   Separation,
   clamp,
-  clampParagraph,
   drawMark,
   drawType,
   drawWordmark,
@@ -27,9 +26,7 @@ import {
   redwoodPath,
   ridgeLine,
   sampleRidge,
-  SITE_URL,
   sparklePath,
-  textOnArc,
   rgba,
   jSafe,
 } from '../kit'
@@ -496,8 +493,6 @@ export default function night(sc: StyleContext) {
       sparklePath(c, acx, win.y - 4, 13, 0.22)
       c.fill()
     }, 0.8)
-    // url around the top of the arch
-    ink(pal.gold, (c) => textOnArc(c, SITE_URL.toUpperCase(), w / 2, win.y + win.w / 2, win.w / 2 + 44, -Math.PI / 2 + 0.62, { family: fonts.body, weight: 700, tracking: 0.5 }, 16), 0.85)
   }
 
   const textTop = win.y + win.h + (frame === 'arch' ? 34 : 30)
@@ -510,10 +505,6 @@ export default function night(sc: StyleContext) {
     { text: copy.venue, spec: { family: fonts.display, weight: 500 }, size: story ? 86 : 64, gap: 14 },
     { text: [copy.location, copy.time].filter(Boolean).join('   ·   '), spec: { family: fonts.body, weight: 500, tracking: 0.12 }, size: story ? 36 : 30, gap: 12 },
   ]
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 400, italic: true }, 26, box.w * 0.9, 2).forEach((d) =>
-    lines.push({ text: d, spec: { family: fonts.body, weight: 400, italic: true }, size: 26, gap: 4, tag: 'soft' }),
-  )
-  if (frame !== 'arch') lines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.body, weight: 700, tracking: 0.4 }, size: 17, gap: 0, tag: 'gold' })
   lines[lines.length - 1].gap = 0
   // identity lockup: mark + wordmark
   if (logo) {

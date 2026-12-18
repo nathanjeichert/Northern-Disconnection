@@ -7,7 +7,6 @@ import {
   type TypeSpec,
   Noise2D,
   clamp,
-  clampParagraph,
   drawMark,
   drawType,
   drawWordmark,
@@ -23,7 +22,6 @@ import {
   paper,
   printLayer,
   rgba,
-  SITE_URL,
   textOnArc,
   fitArcSize,
   jSafe,
@@ -247,16 +245,12 @@ function museum(sc: StyleContext, look: Rng) {
     { text: copy.venue, spec: { family: fonts.display, weight: 600, tracking: 0 }, size: story ? 64 : 56, gap: 12 },
     { text: [copy.location, copy.time].filter(Boolean).join('  ·  '), spec: { family: fonts.body, weight: 500, tracking: 0.06 }, size: 30, gap: 18 },
   ]
-  clampParagraph(ctx, copy.description, legendSpec, 25, (w - 2 * m) * 0.86, 2).forEach((d) =>
-    infoLines.push({ text: d, spec: legendSpec, size: 25, gap: 6, tag: 'desc' }),
-  )
   infoLines[infoLines.length - 1].gap = 26
 
   // a provisional cookie to find which lineage rings exist
   const legendRows = 2
   const legendH = legendRows * 30 + 10
-  const urlH = 18
-  const infoH = measureStack(ctx, infoLines, w - 2 * m) + legendH + urlH + 24
+  const infoH = measureStack(ctx, infoLines, w - 2 * m) + legendH + 24
   const cookieTop = labelY + 40
   const avail = bottom - infoH - 34 - cookieTop
   const R = clamp(avail / 2 / 1.1, w * 0.2, w * (story ? 0.37 : 0.33))
@@ -318,7 +312,7 @@ function museum(sc: StyleContext, look: Rng) {
 
   // ---- placard ---------------------------------------------------------
   const plTop = cy + R * 1.1 + 34
-  const infoBox: Box = { x: m, y: plTop, w: w - 2 * m, h: bottom - plTop - legendH - urlH - 24 }
+  const infoBox: Box = { x: m, y: plTop, w: w - 2 * m, h: bottom - plTop - legendH - 24 }
   const placed = fitStack(ctx, infoLines, infoBox, { align: 'center', valign: 'top' })
   placed.forEach((p) => drawType(k, p.line.text, p.left + p.width / 2, p.baseline, p.line.spec, p.size, 'center'))
   let y = (placed.length ? placed[placed.length - 1].bottom : plTop) + 30
@@ -333,8 +327,6 @@ function museum(sc: StyleContext, look: Rng) {
     const row = i < half ? i : i - half
     drawType(k, e, m + colW * col + colW / 2, y + 16 + row * 30, legendSpec, legendSize, 'center')
   })
-  y += 16 + half * 30 + 12
-  drawType(k, SITE_URL.toUpperCase(), w / 2, Math.min(bottom, y + 14), { family: fonts.body, weight: 700, tracking: 0.3 }, 18, 'center')
 
   const tex = inkTexture(w, h, rng.fork('ink'), { mottle: 0.25, specks: 0.5, scratches: 0.1 })
   const reg = rng.fork('reg')
@@ -541,11 +533,6 @@ function printed(sc: StyleContext, look: Rng) {
     { text: copy.venue, spec: { family: fonts.display, weight: 700 }, size: 62, gap: 14, tag: 'accent' },
     { text: [copy.location, copy.time].filter(Boolean).join('  ·  '), spec: { family: fonts.body, weight: 500, tracking: 0.06 }, size: 32, gap: 18 },
   ]
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 500, italic: true }, 26, box.w * 0.86, 2).forEach((dsc) =>
-    lines.push({ text: dsc, spec: { family: fonts.body, weight: 500, italic: true }, size: 26, gap: 6 }),
-  )
-  lines[lines.length - 1].gap = 20
-  lines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.body, weight: 700, tracking: 0.3 }, size: 19, tag: 'accent' })
   const placed = fitStack(ctx, lines, box, { align: 'center', valign: 'spread', maxSpreadGap: 16 })
   placed.forEach((p) => {
     const target = p.line.tag === 'accent' ? a : t
@@ -623,9 +610,6 @@ function rising(sc: StyleContext, look: Rng) {
     { text: copy.venue, spec: { family: fonts.display, weight: 600 }, size: 64, gap: 14, tag: 'accent' },
     { text: [copy.location, copy.time].filter(Boolean).join('  ·  '), spec: { family: fonts.body, weight: 500, tracking: 0.08 }, size: 32, gap: 18 },
   ]
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 400, italic: true }, 26, box.w * 0.9, 2).forEach((dsc) =>
-    lines.push({ text: dsc, spec: { family: fonts.body, weight: 400, italic: true }, size: 26, gap: 6 }),
-  )
   lines[lines.length - 1].gap = 0
   const identityH = Math.max(wordH, 0)
   const stackBox: Box = { x: box.x, y: box.y + identityH + 40, w: box.w, h: box.h - identityH - 40 }
@@ -639,9 +623,6 @@ function rising(sc: StyleContext, look: Rng) {
   placed.forEach((p) => {
     drawType(p.line.tag === 'accent' ? a : t, p.line.text, p.left + p.width / 2, p.baseline, p.line.spec, p.size, 'center')
   })
-  // url set along the top ring
-  const urlSpec: TypeSpec = { family: fonts.body, weight: 700, tracking: 0.42 }
-  textOnArc(a, SITE_URL.toUpperCase(), cx, cy, cookie.R + cookie.barkWidth * 1.7 + 16, -Math.PI / 2, urlSpec, 20)
 
   const tex = inkTexture(w, h, rng.fork('ink'), { mottle: 0.4, specks: 0.7, scratches: 0.2 })
   const reg = rng.fork('reg')

@@ -5,7 +5,6 @@ import {
   type Rng,
   type StackLine,
   type TypeSpec,
-  clampParagraph,
   drawMark,
   drawType,
   drawWordmark,
@@ -17,7 +16,6 @@ import {
   newLayer,
   paper,
   printLayer,
-  SITE_URL,
   jSafe,
 } from '../kit'
 import type { StyleContext } from '../types'
@@ -369,11 +367,6 @@ function drawLabel(sc: StyleContext, pal: MarblePalette, look: Rng, kind: 'plate
     { text: copy.venue, spec: { family: fonts.display, weight: 600 }, size: story ? 66 : 58, gap: 12 },
     { text: [copy.location, copy.time].filter(Boolean).join('  ·  '), spec: { family: fonts.body, weight: 500, tracking: 0.06 }, size: 30, gap: 16 },
   ]
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 500, italic: true }, 25, inner.w * 0.92, 2).forEach((d) =>
-    lines.push({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: 25, gap: 4 }),
-  )
-  lines[lines.length - 1].gap = 18
-  lines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.body, weight: 700, tracking: 0.32 }, size: 18, tag: 'accent' })
 
   const kickerSpec: TypeSpec = { family: fonts.body, weight: 800, tracking: 0.45 }
   let y = inner.y
@@ -484,11 +477,6 @@ function drawSpine(sc: StyleContext, pal: MarblePalette, look: Rng) {
     { text: copy.venue, spec: { family: fonts.display, weight: 600 }, size: story ? 84 : 68, gap: 12 },
     { text: [copy.location, copy.time].filter(Boolean).join('  ·  '), spec: { family: fonts.body, weight: 500, tracking: 0.1 }, size: story ? 34 : 30, gap: 12 },
   ]
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 500, italic: true }, story ? 27 : 24, inner.w * 0.94, 2).forEach((d) =>
-    lines.push({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: story ? 27 : 24, gap: 4 }),
-  )
-  lines[lines.length - 1].gap = 14
-  lines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.body, weight: 700, tracking: 0.32 }, size: story ? 20 : 18 })
   const stackBox: Box = { x: inner.x, y, w: inner.w, h: inner.y + inner.h - y }
   fitStack(ctx, lines, stackBox, { align: 'center', valign: 'spread', maxSpreadGap: story ? 30 : 16 }).forEach((p) =>
     drawType(G, p.line.text, p.left + p.width / 2, p.baseline, p.line.spec, p.size, 'center'),

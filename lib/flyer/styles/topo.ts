@@ -7,7 +7,6 @@ import {
   type TypeSpec,
   Noise2D,
   clamp,
-  clampParagraph,
   drawMark,
   drawType,
   drawWordmark,
@@ -27,7 +26,6 @@ import {
   paper,
   printLayer,
   smoothstep,
-  SITE_URL,
   textWidth,
   useType,
   fillTracked,
@@ -728,9 +726,6 @@ function drawCollar(
   venueFit.lines.forEach((l) => lines.push({ text: l, spec: { family: fonts.gothic, weight: 700, tracking: 0.02 }, size: venueFit.size, gap: 8 }))
   lines[lines.length - 1].gap = 14
   lines.push({ text: [copy.location, copy.time].filter(Boolean).join('  ·  ').toUpperCase(), spec: { family: fonts.gothic, weight: 400, tracking: 0.14 }, size: 26, gap: 14, tag: 'red' })
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 500, italic: true }, 22, left.w, story ? 3 : 2).forEach((d) =>
-    lines.push({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: 22, gap: 4 }),
-  )
   lines[lines.length - 1].gap = 0
   const placed = fitStack(ctx, lines, { ...left, y: left.y + 6, h: left.h - 6 }, { align: 'left', valign: story ? 'spread' : 'top', maxSpreadGap: 22 })
   placed.forEach((p) => drawType(p.line.tag === 'red' ? r : k, p.line.text, p.left, p.baseline, p.line.spec, p.size, 'left'))
@@ -768,7 +763,6 @@ function drawCollar(
   drawType(k, 'CONTOUR INTERVAL', sx + sw / 2, sy, small, 13, 'center')
   sy += 18
   drawType(k, '40 FEET', sx + sw / 2, sy, small, 13, 'center')
-  drawType(k, SITE_URL.toUpperCase(), right.x + right.w / 2, right.y + right.h - 6, { family: fonts.gothic, weight: 500, tracking: 0.18 }, 15, 'center')
   drawType(r, `EDITION OF ${copy.year ?? ''} · No. ${sc.printNo}`, right.x + right.w / 2, right.y + right.h - 28, small, 13, 'center')
 }
 

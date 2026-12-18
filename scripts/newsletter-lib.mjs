@@ -1,7 +1,7 @@
 // Shared helpers for the newsletter emails: the show-alert and show-reminder
 // scripts and the /api/subscribe welcome email all render through the same
 // chrome (masthead, card, footer) and Resend plumbing here.
-import { parseShowDate } from '../lib/show-dates.mjs'
+import { parseShowDate, isPastShow } from '../lib/show-dates.mjs'
 import { posterAlt, posterEmailSrc, showPoster } from '../lib/show-posters.mjs'
 
 export const SITE_URL = 'https://www.northerndisconnection.com'
@@ -59,6 +59,137 @@ export { parseShowDate, isPastShow, daysUntilShow } from '../lib/show-dates.mjs'
 
 export const showKey = (s) =>
   `${String(s.date ?? '').trim().toLowerCase()}|${String(s.venue ?? '').trim().toLowerCase()}`
+
+// ── Show identity: who has already heard about a show ───────────────────────
+// Subscribers hear about each show ONCE, when it first appears with a real,
+// upcoming date. Editing a show afterwards (venue name, date, time, place,
+// description, tickets, poster) must never email anyone again.
+//
+// Each show carries a stable `id` in shows.json ("2027-03-19-savoy-tivoli"),
+// set once when the show is added and never changed, even if the date or the
+// venue changes later. When an id is missing (a show typed in by hand), the
+// matching below still recognises an edit: same day + same venue name (case,
+// punctuation and a leading "The" ignored), or, for a show whose old entry is
+// gone, the same day (venue renamed) or the same venue (date moved).
+
+/** Venue name reduced to its words: "The Savoy Tivoli" === "savoy tivoli". */
+export function venueWords(venue) {
+  return String(venue ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/^the /, '')
+}
+
+/** The show's calendar day as "2027-3-19", or null for "TBA" and the like. */
+export function showDay(show, now = new Date()) {
+  const d = parseShowDate(show?.date, now)
+  return d ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` : null
+}
+
+/** The show's stable id from shows.json, lowercased, or null if it has none. */
+export function showId(show) {
+  return typeof show?.id === 'string' && show.id.trim() ? show.id.trim().toLowerCase() : null
+}
+
+/**
+ * Pairs each show in `after` with the entry it came from in `before` (or -1
+ * for a show that wasn't there). Exact matches go first, so a loose match
+ * never takes a show's own earlier entry away from it.
+ * @returns {number[]} for each `after` index, the matching `before` index or -1
+ */
+export function matchShows(before, after, now = new Date()) {
+  const pairs = after.map(() => -1)
+  const taken = new Set()
+  const pass = (same) =>
+    after.forEach((a, i) => {
+      if (pairs[i] !== -1) return
+      const j = before.findIndex((b, k) => !taken.has(k) && same(a, b))
+      if (j !== -1) {
+        pairs[i] = j
+        taken.add(j)
+      }
+    })
+  pass((a, b) => showId(a) !== null && showId(a) === showId(b))
+  pass((a, b) => showKey(a) === showKey(b))
+  pass((a, b) => {
+    const day = showDay(a, now)
+    return day !== null && day === showDay(b, now) && venueWords(a.venue) === venueWords(b.venue)
+  })
+  // What's left on both sides changed date or venue (or is truly new/removed).
+  // Venue renamed: same day. Date moved, or "TBA" filled in: same venue, as
+  // long as the old entry hadn't already happened (a new gig at a past venue
+  // is a new show).
+  pass((a, b) => {
+    const day = showDay(a, now)
+    return day !== null && day === showDay(b, now)
+  })
+  pass((a, b) => venueWords(a.venue) !== '' && venueWords(a.venue) === venueWords(b.venue) && !isPastShow(b.date, now))
+  return pairs
+}
+
+/**
+ * The shows in `after` that subscribers haven't heard about: dated, not yet
+ * past, and either brand new or previously undated ("TBA" just got its date).
+ * Sorted by date.
+ */
+export function showsToAnnounce(before, after, now = new Date()) {
+  const pairs = matchShows(before, after, now)
+  return after
+    .filter((s, i) => {
+      if (!s.venue || !s.date) return false
+      if (parseShowDate(s.date, now) === null || isPastShow(s.date, now)) return false
+      const was = pairs[i] === -1 ? null : before[pairs[i]]
+      return !was || parseShowDate(was.date, now) === null
+    })
+    .sort((a, b) => (parseShowDate(a.date, now)?.getTime() ?? 0) - (parseShowDate(b.date, now)?.getTime() ?? 0))
+}
+
+/** Shows that share an id (each id should name exactly one show). */
+export function duplicateIds(shows) {
+  const seen = new Set()
+  const dupes = new Set()
+  for (const s of shows) {
+    const id = showId(s)
+    if (id === null) continue
+    if (seen.has(id)) dupes.add(id)
+    seen.add(id)
+  }
+  return [...dupes]
+}
+
+/**
+ * Broadcast name for a show's reminder. Includes the id when the show has one,
+ * so a later edit can't make the reminder look unsent.
+ */
+export function reminderName(show) {
+  const id = showId(show)
+  return id ? `Reminder | ${showKey(show)} | id:${id}` : `Reminder | ${showKey(show)}`
+}
+
+/**
+ * True if any existing broadcast name is a reminder for this show: same id
+ * (so edits made after the reminder don't matter), or, for reminders sent
+ * before ids existed, the same day and venue name.
+ */
+export function alreadyReminded(show, broadcastNames, now = new Date()) {
+  const id = showId(show)
+  const day = showDay(show, now)
+  const venue = venueWords(show.venue)
+  return broadcastNames.some((name) => {
+    const m = /^Reminder \| (.*?)(?: \| id:(.+))?$/.exec(String(name ?? ''))
+    if (!m) return false
+    if (id !== null && m[2] && m[2].trim().toLowerCase() === id) return true
+    const sep = m[1].indexOf('|')
+    if (sep === -1) return false
+    const sent = { date: m[1].slice(0, sep), venue: m[1].slice(sep + 1) }
+    if (m[1] === showKey(show)) return true
+    return day !== null && day === showDay(sent, now) && venueWords(sent.venue) === venue
+  })
+}
 
 export function escapeHtml(s) {
   return String(s)

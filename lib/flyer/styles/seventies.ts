@@ -3,7 +3,6 @@ import {
   type Ctx,
   type StackLine,
   type TypeSpec,
-  clampParagraph,
   drawMark,
   drawMarkSilhouette,
   drawType,
@@ -15,7 +14,6 @@ import {
   newLayer,
   paper,
   printLayer,
-  SITE_URL,
   textOnArc,
 } from '../kit'
 import type { StyleContext } from '../types'
@@ -223,11 +221,6 @@ export default function seventies(sc: StyleContext) {
     { text: copy.venue, spec: { family: fonts.display, weight: 600, tracking: 0 }, size: story ? 84 : 70, gap: 14 },
     { text: [copy.location, copy.time].filter(Boolean).join('  ·  ').toUpperCase(), spec: { family: fonts.body, weight: 800, tracking: 0.2 }, size: story ? 36 : 30, gap: 14, tag: 'accent' },
   ]
-  clampParagraph(ctx, copy.description, { family: fonts.body, weight: 500, italic: true }, 25, bill.w * 0.9, 2).forEach((d) =>
-    lines.push({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: story ? 28 : 25, gap: 4 }),
-  )
-  lines[lines.length - 1].gap = 14
-  lines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.body, weight: 800, tracking: 0.36 }, size: 18, tag: 'accent' })
   const placed = fitStack(ctx, lines, bill, { align: 'center', valign: 'spread', maxSpreadGap: 22 })
   placed.forEach((p) => {
     const x = p.left + p.width / 2

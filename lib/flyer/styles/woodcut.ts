@@ -8,7 +8,6 @@ import {
   type TypeSpec,
   Noise2D,
   clamp,
-  clampParagraph,
   drawMark,
   drawMarkSilhouette,
   drawType,
@@ -25,7 +24,6 @@ import {
   redwoodPath,
   ridgeLine,
   sampleRidge,
-  SITE_URL,
   textOnArc,
   woodGrain,
   knockOut,
@@ -318,11 +316,6 @@ export default function woodcut(sc: StyleContext) {
     { text: copy.venue.toUpperCase(), spec: { family: fonts.gothic, weight: 700, tracking: 0.04 }, size: story ? 84 : 70, gap: 12 },
     { text: [copy.location, copy.time].filter(Boolean).join('   ·   ').toUpperCase(), spec: { family: fonts.gothic, weight: 500, tracking: 0.16 }, size: story ? 36 : 30, gap: 12 },
   ]
-  clampParagraph(k, copy.description, { family: fonts.body, weight: 500, italic: true }, 24, inner.w * 0.94, 2).forEach((d) =>
-    lines.push({ text: d, spec: { family: fonts.body, weight: 500, italic: true }, size: story ? 28 : 24, gap: 4 }),
-  )
-  lines[lines.length - 1].gap = 12
-  lines.push({ text: SITE_URL.toUpperCase(), spec: { family: fonts.gothic, weight: 500, tracking: 0.3 }, size: 18 })
   const textLayer = newLayer(w, h)
   const placed = fitStack(k, lines, inner, { align: 'center', valign: 'center' })
   placed.forEach((p) => drawType(textLayer.ctx, p.line.text, p.left + p.width / 2, p.baseline, p.line.spec, p.size, 'center'))
