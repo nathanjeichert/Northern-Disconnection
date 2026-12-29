@@ -161,25 +161,37 @@ export function duplicateIds(shows) {
   return [...dupes]
 }
 
-/**
- * Broadcast name for a show's reminder. Includes the id when the show has one,
- * so a later edit can't make the reminder look unsent.
- */
-export function reminderName(show) {
-  const id = showId(show)
-  return id ? `Reminder | ${showKey(show)} | id:${id}` : `Reminder | ${showKey(show)}`
+/** Resend rejects a broadcast whose `name` is longer than this (422). */
+export const BROADCAST_NAME_MAX = 70
+
+/** Trims a broadcast name (an internal label, subscribers never see it) to fit. */
+export function broadcastName(name) {
+  const chars = [...name]
+  return chars.length <= BROADCAST_NAME_MAX ? name : chars.slice(0, BROADCAST_NAME_MAX).join('').trimEnd()
 }
 
 /**
- * True if any existing broadcast name is a reminder for this show: same id
- * (so edits made after the reminder don't matter), or, for reminders sent
- * before ids existed, the same day and venue name.
+ * Broadcast name for a show's reminder: just the id when the show has one, so
+ * it stays short and a later edit can't make the reminder look unsent.
+ */
+export function reminderName(show) {
+  const id = showId(show)
+  return broadcastName(id ? `Reminder | id:${id}` : `Reminder | ${showKey(show)}`)
+}
+
+/**
+ * True if any existing broadcast name is a reminder for this show: the name we
+ * would send now, or an older `Reminder | <date>|<venue>[ | id:<id>]` one with
+ * the same id (so edits made after the reminder don't matter) or the same day
+ * and venue name.
  */
 export function alreadyReminded(show, broadcastNames, now = new Date()) {
   const id = showId(show)
   const day = showDay(show, now)
   const venue = venueWords(show.venue)
+  const current = reminderName(show)
   return broadcastNames.some((name) => {
+    if (name === current) return true
     const m = /^Reminder \| (.*?)(?: \| id:(.+))?$/.exec(String(name ?? ''))
     if (!m) return false
     if (id !== null && m[2] && m[2].trim().toLowerCase() === id) return true
