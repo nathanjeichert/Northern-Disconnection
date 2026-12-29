@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- Graphics for the social promo. cards.mjs opens this with ?f=vertical|square and
+     steps render(card, t), so every frame is deterministic. Served from the repo root. -->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Fraunces; src: url(/__work/fonts/fraunces.woff2); font-weight: 100 900; }
+  @font-face { font-family: 'Alegreya Sans'; src: url(/__work/fonts/alegreya-sans-700.woff2); font-weight: 700; }
+  :root { --cream: #f8f0df; --paper: #eadfc4; --gold: #ebba48; --rust: #8b2833; --pine: #0a2319; --tan: #d9b382; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: transparent; overflow: hidden; }
+  body { position: relative; font-family: Fraunces, serif; color: var(--cream); }
+  .card, .bg, canvas { position: absolute; inset: 0; }
+  .card { display: none; }
+  canvas { width: 100%; height: 100%; }
+  .bg { background:
+      radial-gradient(120% 70% at 68% -5%, #1f4c32 0%, rgba(24,58,38,.75) 38%, transparent 75%),
+      linear-gradient(170deg, #15301f 0%, #12271b 45%, #171f17 78%, #0d1a13 100%); }
+  .layer { position: absolute; inset: 0; }
+
+  /* logo: the band's artwork only ever recoloured through masks, never redrawn */
+  .mark, .word { position: absolute; }
+  .mark { aspect-ratio: 326.05 / 972.14; }
+  .word { aspect-ratio: 1003 / 426; }
+  .m-sil, .m-ink, .w { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+  .m-sil { -webkit-mask-image: url(/public/logo/mark-fill.svg), url(/public/logo/mark-ink.svg); mask-image: url(/public/logo/mark-fill.svg), url(/public/logo/mark-ink.svg); }
+  .m-ink { -webkit-mask-image: url(/public/logo/mark-ink.svg); mask-image: url(/public/logo/mark-ink.svg); }
+  .w { -webkit-mask-image: url(/public/logo-wordmark.png); mask-image: url(/public/logo-wordmark.png); }
+
+  .title { font-weight: 600; letter-spacing: -.015em; line-height: .98; font-variation-settings: 'opsz' 60;
+    text-shadow: .022em .022em 0 var(--gold), .045em .045em 0 var(--rust); }
+  .eyebrow { font: 700 1em/1.35 'Alegreya Sans', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--tan); }
+  .rule { position: relative; height: 2px; background: linear-gradient(90deg, rgba(235,186,72,.75), rgba(235,186,72,.4)); transform-origin: 0 50%; }
+  .rule::after { content: ''; position: absolute; width: 12px; height: 12px; background: var(--gold); top: -5px; right: -2px; transform: rotate(45deg); }
+  .rule.mid { transform-origin: 50% 50%; } .rule.mid::after { right: calc(50% - 6px); }
+
+  #lower .box { position: absolute; background: var(--pine); box-shadow: 14px 14px 0 var(--rust); }
+  #lower .box::before { content: ''; position: absolute; inset: 9px; border: 1.5px solid rgba(217,179,130,.55); }
+  #songs .panel { position: absolute; overflow: hidden; }
+  #songs .frame { position: absolute; border: 1.5px solid rgba(217,179,130,.38); }
+  #songs .stripe { position: absolute; }
+  #songs .copy { position: absolute; }
+  #songs li { list-style: none; font-weight: 500; color: var(--paper); font-variation-settings: 'opsz' 36; }
+  #songs ul { padding: 0; }
+  .url { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; text-shadow: .03em .05em 0 rgba(0,0,0,.45); font-variation-settings: 'opsz' 36; }
+</style>
+<body>
+  <div class="card" id="title"><div class="bg"></div><canvas></canvas><div class="logo"></div></div>
+  <div class="card" id="lower"><div class="box"><div class="eyebrow">From Sonoma County, California</div><div class="title"></div></div></div>
+  <div class="card" id="songs">
+    <div class="panel"><div class="bg"></div><canvas></canvas></div><div class="frame"></div>
+    <div class="stripe" id="sg"></div><div class="stripe" id="sr"></div>
+    <div class="copy">
+      <div class="title">Original songs</div><div class="rule"></div>
+      <div class="eyebrow">Alongside our spin on influences like:</div>
+      <ul><li>Grateful Dead</li><li>Warren Zevon</li><li>Zero</li><li>Chuck Prophet</li></ul>
+    </div>
+  </div>
+  <div class="card" id="end"><div class="bg"></div><canvas></canvas><div class="logo"></div><div class="rule mid" style="position:absolute"></div><div class="url">northerndisconnection.com</div></div>
+<script>
+const F = new URLSearchParams(location.search).get('f'), V = F === 'vertical';
+const W = 1080, H = V ? 1920 : 1080;
+const $ = (s, r = document) => r.querySelector(s);
+document.body.style.cssText = `width:${W}px;height:${H}px`;
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const out = (x) => 1 - Math.pow(1 - x, 3), inout = (x) => x * x * (3 - 2 * x);
+const px = (el, o) => { for (const k in o) el.style[k] = typeof o[k] === 'number' ? o[k] + 'px' : o[k]; };
+
+// Vertical stacks the mark over the wordmark; square keeps the horizontal lockup
+// (geometry of /logo-hero.png: 1280x720, mark at 32.6,5.6 x .7228, wordmark at 253,128).
+const s = 0.8;
+const LOGO = V
+  ? { title: { m: [420, 300, 240], w: [80, 1050, 920] }, end: { m: [429, 250, 222], w: [90, 940, 900] } }
+  : { title: { m: [28 + 32.6 * s, 252 + 5.6 * s, 235.7 * s], w: [28 + 253 * s, 252 + 128 * s, 1003 * s] },
+      end: { m: [28 + 32.6 * s, 118 + 5.6 * s, 235.7 * s], w: [28 + 253 * s, 118 + 128 * s, 1003 * s] } };
+
+for (const id of ['title', 'end']) {
+  const L = LOGO[id], root = $('#' + id + ' .logo');
+  root.innerHTML = `<div class="mark"><div class="layer m-sil r"></div><div class="layer m-sil g"></div><div class="layer m-sil c"></div><div class="layer m-ink k"></div><div class="layer d"><div class="layer m-ink"></div></div></div>
+    <div class="word"><div class="layer w r"></div><div class="layer w g"></div><div class="layer w c"></div></div>`;
+  px($('.mark', root), { left: L.m[0], top: L.m[1], width: L.m[2] });
+  px($('.word', root), { left: L.w[0], top: L.w[1], width: L.w[2] });
+  for (const e of root.querySelectorAll('.r')) e.style.background = 'var(--rust)';
+  for (const e of root.querySelectorAll('.g')) e.style.background = 'var(--gold)';
+  for (const e of root.querySelectorAll('.mark .c')) e.style.background = 'var(--paper)';
+  for (const e of root.querySelectorAll('.word .c')) e.style.background = 'var(--cream)';
+  $('.k', root).style.background = '#10281b';
+  $('.d .m-ink', root).style.background = 'var(--cream)';
+}
+
+// Tree rings, centred on the sound hole. Deterministic wobble; `front` is how far they've grown.
+function rings(cv, cx, cy, front, step, alpha = 1) {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w) cv.width = w; if (cv.height !== h) cv.height = h;
+  const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+  for (let i = 1; i * step < front; i++) {
+    const r = i * step, age = clamp((front - r) / 160), heavy = i % 5 === 3;
+    g.beginPath();
+    for (let a = 0; a <= 180; a++) {
+      const th = a / 180 * Math.PI * 2, k = r * .035;
+      const rr = r + k * (Math.sin(3 * th + i * .21) + .6 * Math.sin(5 * th - i * .13 + 1) + .35 * Math.sin(11 * th + i * .4) + .2 * Math.sin(19 * th - i * .5));
+      const x = cx + rr * Math.cos(th), y = cy + rr * 1.04 * Math.sin(th);
+      a ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.closePath();
+    const fade = Math.max(.25, 1 - r / 1500);
+    g.strokeStyle = `rgba(214,170,66,${alpha * age * fade * (heavy ? .58 : .27)})`;
+    g.lineWidth = heavy ? 2.4 : 1.5; g.stroke();
+  }
+}
+
+// ink draws up from the base, then the screenprint plates land: rust, gold, cream key
+function logo(root, t, d0, d1, p0) {
+  const dr = inout(seg(t, d0, d1)) * 112, el = $('.d', root);
+  el.style.webkitMaskImage = el.style.maskImage = `linear-gradient(0deg,#000 ${dr - 8}%,transparent ${dr}%)`;
+  const u = LOGO.title.w[2] / 1003;
+  const plate = (sel, a, from, rest) => {
+    const p = seg(t, a, a + .3), e = out(p);
+    for (const n of root.querySelectorAll(sel)) {
+      n.style.opacity = Math.min(1, p * 2.2);
+      const x = (from[0] + (rest[0] - from[0]) * e) * u, y = (from[1] + (rest[1] - from[1]) * e) * u;
+      n.style.transform = `translate(${x}px,${y}px)`;
+    }
+  };
+  plate('.r', p0, [46, 30], [9, 9]); plate('.g', p0 + .1, [-34, 22], [5, 5]); plate('.c', p0 + .2, [0, -14], [0, 0]);
+  const k = seg(t, p0 + .2, p0 + .34);
+  $('.k', root).style.opacity = k; el.style.opacity = t < d0 ? 0 : 1 - k;
+}
+
+const show = (id) => { for (const c of document.querySelectorAll('.card')) c.style.display = c.id === id ? 'block' : 'none'; return $('#' + id); };
+const hole = (L) => [L.m[0] + L.m[2] * .47, L.m[1] + L.m[2] * 2.9815 * .612];
+
+const CARDS = {
+  // live footage shows for a beat, the green rolls over it, plates land as the MC says the name
+  title(t) {
+    const c = show('title'), cover = inout(seg(t, .55, 1.15)), [x, y] = hole(LOGO.title);
+    $('.bg', c).style.opacity = cover;
+    rings($('canvas', c), x, y, out(seg(t, .9, 4.6)) * 1500, 30, 1);
+    logo($('.logo', c), t, .45, 2.0, 2.3);
+  },
+  // t = seconds since the card came in, second argument = seconds until it leaves
+  lower(t, left) {
+    const c = show('lower'), b = $('.box', c), ti = $('.title', c), ey = $('.eyebrow', c);
+    if (!b.dataset.ok) {
+      b.dataset.ok = 1;
+      if (V) { ti.innerHTML = 'Psychedelic<br>Americana'; px(b, { left: 80, top: 1130, width: 860, padding: '52px 56px 66px' }); px(ti, { fontSize: 142, marginTop: 20 }); px(ey, { fontSize: 33 }); ey.style.letterSpacing = '.165em'; }
+      else { ti.textContent = 'Psychedelic Americana'; px(b, { left: 52, top: 800, width: 960, padding: '38px 44px 46px' }); px(ti, { fontSize: 85, marginTop: 12, whiteSpace: 'nowrap' }); px(ey, { fontSize: 29 }); }
+    }
+    const i = out(seg(t, 0, .38)), o = inout(seg(left, 0, .22));
+    b.style.opacity = Math.min(1, i * 1.6) * o;
+    b.style.transform = `translate(${(1 - i) * -90}px,${(1 - o) * 26}px)`;
+    ey.style.opacity = seg(t, .16, .4); ti.style.opacity = seg(t, .22, .48);
+  },
+  songs(t) {
+    const c = show('songs'), P = $('.panel', c), C = $('.copy', c), ti = $('.title', c), ey = $('.eyebrow', c), ru = $('.rule', c), lis = [...c.querySelectorAll('li')];
+    if (V) {
+      px(P, { left: 0, top: 850, width: W, height: H - 850 }); px($('.frame', c), { left: 26, top: 896, width: W - 52, height: H - 896 - 26 });
+      px($('#sg'), { left: 0, top: 850, width: W, height: 9 }); px($('#sr'), { left: 0, top: 859, width: W, height: 14 });
+      px(C, { left: 84, top: 946, width: 900 }); px(ti, { fontSize: 128 }); px(ru, { margin: '34px 0 30px', width: 860 }); px(ey, { fontSize: 34 });
+      for (const l of lis) px(l, { fontSize: 66, lineHeight: 1.24 }); px($('ul', c), { marginTop: 16 });
+    } else {
+      px(P, { left: 0, top: 0, width: 500, height: H }); px($('.frame', c), { left: 20, top: 20, width: 460, height: H - 40 });
+      px($('#sg'), { left: 500, top: 0, width: 8, height: H }); px($('#sr'), { left: 508, top: 0, width: 12, height: H });
+      px(C, { left: 52, top: 262, width: 420 }); px(ti, { fontSize: 59, whiteSpace: 'nowrap' }); px(ru, { margin: '34px 0 30px', width: 396 }); px(ey, { fontSize: 25 });
+      for (const l of lis) px(l, { fontSize: 53, lineHeight: 1.3 }); px($('ul', c), { marginTop: 18 });
+    }
+    for (const l of lis) l.style.lineHeight = V ? '1.24' : '1.3';
+    $('#sg').style.background = 'var(--gold)'; $('#sr').style.background = 'var(--rust)';
+    rings($('canvas', c), V ? 1000 : 60, V ? 1010 : 1010, 500 + out(seg(t, 0, 1.6)) * 1300, 30, .8);
+    const pop = (el, a) => { const p = out(seg(t, a, a + .35)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 22}px)`; };
+    pop(ti, .02); ru.style.transform = `scaleX(${out(seg(t, .2, .7))})`; pop(ey, .4);
+    lis.forEach((l, i) => pop(l, .62 + i * .16));
+  },
+  end(t) {
+    const c = show('end'), [x, y] = hole(LOGO.end), ru = $('.rule', c), u = $('.url', c);
+    $('.bg', c).style.opacity = inout(seg(t, .12, .85));
+    rings($('canvas', c), x, y, out(seg(t, .1, 3.6)) * 1500, 30, 1);
+    logo($('.logo', c), t, .1, 1.05, 1.15);
+    px(ru, V ? { left: 340, width: 400, top: 1392 } : { left: 390, width: 300, top: 770 });
+    px(u, V ? { top: 1432, fontSize: 68 } : { top: 812, fontSize: 60 });
+    ru.style.transform = `scaleX(${out(seg(t, 1.7, 2.1))})`; ru.style.opacity = seg(t, 1.7, 1.8);
+    const p = out(seg(t, 1.85, 2.25)); u.style.opacity = p; u.style.transform = `translateY(${(1 - p) * 20}px)`;
+  },
+};
+window.render = (card, ...a) => CARDS[card](...a);
+</script>
+</body>
