@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   showsToAnnounce,
+  broadcastName,
   duplicateIds,
   renderEmail,
   resolveEmailPosters,
@@ -122,7 +123,7 @@ if (dryRun) {
 }
 
 const broadcast = await resendPost('/broadcasts', {
-  name: subject,
+  name: broadcastName(subject),
   audience_id: audienceId,
   from: FROM,
   reply_to: REPLY_TO,

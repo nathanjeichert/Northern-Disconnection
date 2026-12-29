@@ -6,8 +6,8 @@
 // it reads the CURRENT content/shows.json and finds shows landing soon.
 //
 // Dedup: each show's reminder broadcast is named deterministically
-// ("Reminder | <date>|<venue> | id:<show id>", see reminderName() in
-// newsletter-lib.mjs). Before sending we list existing broadcasts and skip any
+// ("Reminder | id:<show id>", see reminderName() in newsletter-lib.mjs; Resend
+// caps names at 70 characters). Before sending we list existing broadcasts and skip any
 // show that already has one (matched by id, or by day + venue name for older
 // reminders) — so the daily cron sends each show's reminder exactly once (the
 // first day it enters the window), even if the show is edited afterwards.
