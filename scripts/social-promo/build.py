@@ -33,7 +33,7 @@ FULL = {'vertical': (0, 0, *V), 'square': (0, 0, *S)}
 def full(src, t, v, s, v2=None, s2=None):
     return {'vertical': [(FULL['vertical'], src, t, v, v2 or v)], 'square': [(FULL['square'], src, t, s, s2 or s)]}
 SHOTS = [
-    (VERSE, full('v11', 346.6, (.50, .5, 1), (.50, .5, 1), (.52, .5, .94), (.52, .5, .94))),
+    (VERSE, {'vertical': [], 'square': []}),  # the title card covers the whole frame
     (verse(46.761), full('master', 32.067, (.46, .5, 1), (.50, .5, 1), (.53, .5, 1), (.55, .5, 1))),
     (verse(50.894), full('master', 46.761, (.455, .5, 1), (.46, .5, 1), (.455, .47, .94), (.46, .47, .94))),
     (verse(53.425), {'vertical': [((0, 0, 1080, 850), 'master', 14.95, (.735, .56, .74), (.735, .58, .70))],

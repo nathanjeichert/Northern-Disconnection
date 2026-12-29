@@ -131,12 +131,11 @@ const show = (id) => { for (const c of document.querySelectorAll('.card')) c.sty
 const hole = (L) => [L.m[0] + L.m[2] * .47, L.m[1] + L.m[2] * 2.9815 * .612];
 
 const CARDS = {
-  // live footage shows for a beat, the green rolls over it, plates land as the MC says the name
+  // opens on the card with the ink already drawing; plates land as the MC says the name
   title(t) {
-    const c = show('title'), cover = inout(seg(t, .55, 1.15)), [x, y] = hole(LOGO.title);
-    $('.bg', c).style.opacity = cover;
-    rings($('canvas', c), x, y, out(seg(t, .9, 4.6)) * 1500, 30, 1);
-    logo($('.logo', c), t, .45, 2.0, 2.3);
+    const c = show('title'), [x, y] = hole(LOGO.title);
+    rings($('canvas', c), x, y, out(seg(t, -.1, 4.6)) * 1500, 30, 1);
+    logo($('.logo', c), t, -.45, 1.95, 2.3);
   },
   // t = seconds since the card came in, second argument = seconds until it leaves
   lower(t, left) {
