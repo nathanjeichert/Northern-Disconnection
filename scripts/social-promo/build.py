@@ -34,7 +34,7 @@ def full(src, t, v, s, v2=None, s2=None):
     return {'vertical': [(FULL['vertical'], src, t, v, v2 or v)], 'square': [(FULL['square'], src, t, s, s2 or s)]}
 SHOTS = [
     (VERSE, full('v11', 346.6, (.50, .5, 1), (.50, .5, 1), (.52, .5, .94), (.52, .5, .94))),
-    (verse(46.761), full('master', 31.95, (.46, .5, 1), (.50, .5, 1), (.53, .5, 1), (.55, .5, 1))),
+    (verse(46.761), full('master', 32.067, (.46, .5, 1), (.50, .5, 1), (.53, .5, 1), (.55, .5, 1))),
     (verse(50.894), full('master', 46.761, (.455, .5, 1), (.46, .5, 1), (.455, .47, .94), (.46, .47, .94))),
     (verse(53.425), {'vertical': [((0, 0, 1080, 850), 'master', 14.95, (.735, .56, .74), (.735, .58, .70))],
                      'square': [((520, 0, 560, 1080), 'master', 14.95, (.70, .5, 1), (.71, .52, .96))]}),
@@ -50,7 +50,7 @@ SHOTS = [
     (jam(94.495), full('v11', 357.10, (.25, .5, 1), (.36, .5, 1), (.27, .48, .95), (.37, .48, .95))),
     (jam(96.050), full('v11', 359.00, (.75, .5, 1), (.68, .5, 1), (.75, .48, .95), (.68, .48, .95))),
     (jam(97.200), full('master', 95.66, (.72, .5, 1), (.66, .5, 1), (.72, .52, .96), (.66, .52, .96))),
-    (HIT, full('master', 97.2, (.842, .5, 1), (.85, .58, .72), (.842, .5, .95), (.85, .58, .68))),
+    (HIT, full('master', 97.167, (.842, .5, 1), (.85, .58, .72), (.842, .5, .95), (.85, .58, .68))),
     (END, full('v11', 397.0, (.50, .5, 1), (.50, .5, 1), (.50, .5, .97), (.50, .5, .97))),
 ]
 SONGS_AT, SONGS_TO = verse(50.894), verse(55.527)
@@ -122,8 +122,14 @@ def grade_luts(work):
     np.savez(f, **luts); return luts
 
 
+# Hard cuts in the promo that a shot runs right up to: hold the last clean frame rather than cross one.
+MASTER_CUTS = (91.0, 99.6)
+
+
 class Reader:
     def __init__(s, work, src, t, n):
+        if src == 'master':
+            n = min([n] + [round((c - t) * FPS) - 1 for c in MASTER_CUTS if t < c - .1])
         s.p = subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', f'{t:.4f}', '-i', f'{work}/src/{src}.mp4', '-vf', f'fps={FPS}', '-frames:v', str(n + 1), '-pix_fmt', 'bgr24', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         s.last = None
     def next(s):
