@@ -83,14 +83,13 @@ Show flyers ("Share Flyer" on /shows, for shows without a poster): `app/componen
 
 `/api/youtube/latest` resolves the channel's newest upload: RSS feed first, then a scrape of the channel's Videos tab, then the hardcoded `FALLBACK_VIDEO_ID` in the route. New uploads appear on the homepage without code changes.
 
-## Printed table card
+## Print pieces
 
-`print/table-card/` holds the 8.5 x 11 sign for the acrylic stand at shows: `northern-disconnection-table-card.pdf` (QR only) and `...-tap-to-tip.pdf` (adds a guitar-pick "Tap phone to tip $5" marker; an NFC sticker goes on the back of the sheet, right behind the pick). Only print the tap version once a sticker is programmed with a working tip link.
+`print/table-card/northern-disconnection-table-card.pdf` is the 8.5 x 11 sign for the acrylic stand at shows. It's deliberately plain: the logo as drawn in black line, a QR code and three lines of type, one ink, no background (it prints on any printer and any paper stock). Keep it workman-like; nothing on it should look effortful or machine-made. Re-render with `npm i --no-save qrcode && node print/table-card/render.mjs` (needs Playwright with Chromium); text and link are constants at the top.
 
-- Painted in code: `brush.mjs` (bristle-stroke paint engine), `scene.mjs` (the picture; all coordinates in inches), `assets.mjs` (logo masks, QR), `render.mjs` (writes PDFs and PNGs). The logo is masked and recoloured, never redrawn.
-- Re-render: `npm i --no-save qrcode && node print/table-card/render.mjs` (needs Playwright with Chromium; `--dpi 110` for a quick look, `--only card|tap`). The PNGs are git-ignored.
-- The QR code is static and opens `https://linktr.ee/NorthernDisconnection` directly (`LINK` in `render.mjs`). Never route it through a QR-generator redirect: the 2025 flyer's qr.io code was deactivated and stopped working.
-- Keep the module size at a whole number of pixels (`QR.field`) and the dark squares dark; re-test scanning after changing anything near the code.
+`print/harvest-moon/` is a painted poster of the same information, not in use as the sign: `brush.mjs` (bristle-stroke paint engine), `scene.mjs` (the picture, in inches), `assets.mjs` (logo masks, QR), `render.mjs` (`--dpi 110` for a quick look; PNGs are git-ignored). Keep the QR module size there at a whole number of pixels.
+
+QR codes on both are static and open `https://linktr.ee/NorthernDisconnection` directly. Never route one through a QR-generator redirect: the 2025 flyer's qr.io code was deactivated and stopped working.
 
 ## SEO & Structured Data
 

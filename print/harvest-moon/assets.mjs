@@ -59,17 +59,6 @@ const blurred = async (l, sigma) => {
   return Float32Array.from({ length: l.w * l.h }, (_, i) => data[i * ch] / 255)
 }
 
-/** Guitar-pick outline, drawn in a 100 x 110 box. */
-export const PICK_PATH = 'M50 109 C39 109 2 48 2 25 C2 7 24 1 50 1 C76 1 98 7 98 25 C98 48 61 109 50 109 Z'
-export async function loadPick(width, height) {
-  const draw = (inset) => {
-    const k = 1 - (2 * inset) / 100
-    return alphaOf(sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 100 110" preserveAspectRatio="none"><g transform="translate(${inset} ${inset * 0.95}) scale(${k})"><path d="${PICK_PATH}"/></g></svg>`)).resize(Math.round(width), Math.round(height), { fit: 'fill' }))
-  }
-  const outer = await draw(0), face = await draw(4)
-  return { ...outer, soft: await blurred(outer, width * 0.03), face: face.mask }
-}
-
 /** QR modules for `text` as rows of booleans. */
 export function qrMatrix(text, level = 'M') {
   let QRCode

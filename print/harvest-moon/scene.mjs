@@ -13,7 +13,6 @@ export const WORDMARK = { x: 4.25, top: 0.57, w: 5.75 }
 // field: 37 modules (29 + quiet zone) of exactly 26 px at 300 dpi, so every
 // module edge lands on a pixel. Fat or uneven modules cost scan range.
 export const QR = { x: 4.25, y: 8.26, field: (37 * 26) / 300, quiet: 4 }
-export const PICK = { x: 7.22, y: 7.62, w: 1.62, h: 1.78 } // tap-to-tip trail marker
 
 const C = {
   parchment: hex('#efe6cf'),
@@ -45,7 +44,7 @@ const SKY = [
   [3.8, hex('#0b2620')],
 ]
 
-export function paintScene({ dpi, seed = 41, qr, mark, wordmark = null, pick = false, log = () => {} }) {
+export function paintScene({ dpi, seed = 41, qr, mark, wordmark = null, log = () => {} }) {
   const I = dpi
   const W = Math.round(SHEET.w * I), H = Math.round(SHEET.h * I)
   const P = new Painting(W, H, C.parchment)
@@ -628,31 +627,6 @@ export function paintScene({ dpi, seed = 41, qr, mark, wordmark = null, pick = f
     // the artist's ink, untouched
     const inkLayer = new Painting(mw, mh, hex('#0c1d17'))
     P.place(inkLayer, ink, ox, oy)
-  }
-
-  // ---------- tap-to-tip: a guitar-pick trail marker nailed to the redwood ----------
-  if (pick) {
-    log('pick')
-    const { w: pw, h: ph, mask, soft } = pick
-    const ox = Math.round(PICK.x * I - pw / 2), oy = Math.round(PICK.y * I - ph / 2)
-    const pr = makeRng(seed + 5)
-    const shade = new Painting(pw, ph, hex('#050f0c'))
-    P.place(shade, soft, ox + Math.round(0.05 * I), oy + Math.round(0.07 * I), 0.75)
-    const L = new Painting(pw, ph, hex('#e9b14e'))
-    const face = (x, y) => mix(hex('#f6cf6c'), hex('#dd9a3a'), clamp(0.75 * y + 0.35 * Math.abs(x - 0.45)))
-    for (let n = 0; n < 1500; n++) {
-      const x = pr(), y = pr(), l = pr.range(0.1, 0.35)
-      L.stroke([[x * pw, y * ph], [(x + l / 2) * pw, (y - 0.012) * ph], [(x + l) * pw, y * ph]], pr.range(0.02, 0.05) * I, vary(pr, face(x, y), 0.03, 0.01), { streak: 0.05, dry: 0.3, body: 0.6 })
-    }
-    const rim = new Painting(pw, ph, C.burgundy)
-    P.place(rim, mask, ox, oy)
-    P.place(L, pick.face, ox, oy)
-    for (const nx of [-0.6, 0.6]) {
-      const x = (PICK.x + nx) * I, y = (PICK.y - PICK.h / 2 + 0.27) * I
-      P.dot(x + 0.008 * I, y + 0.01 * I, 0.036 * I, hex('#7a4a1c'), 0.7)
-      P.dot(x, y, 0.033 * I, hex('#3a2a22'))
-      P.dot(x - 0.009 * I, y - 0.01 * I, 0.012 * I, hex('#e9d3a4'), 0.9)
-    }
   }
 
   // ---------- the lettering ----------
