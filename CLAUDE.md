@@ -85,7 +85,7 @@ Show flyers ("Share Flyer" on /shows, for shows without a poster): `app/componen
 
 ## Print pieces
 
-`print/table-card/northern-disconnection-table-card.pdf` is the 8.5 x 11 sign for the acrylic stand at shows. It's deliberately plain: the logo as drawn in black line, a QR code and three lines of type, one ink, no background (it prints on any printer and any paper stock). Keep it workman-like; nothing on it should look effortful or machine-made. Re-render with `npm i --no-save qrcode && node print/table-card/render.mjs` (needs Playwright with Chromium); text and link are constants at the top.
+`print/table-card/northern-disconnection-table-card.pdf` is the 8.5 x 11 sign for the acrylic stand at shows. It's deliberately plain: the logo as uncolored line art in front of one flat marigold moon, a QR code and three lines of stepped type, two inks, no background (it prints on any paper stock, and in plain black and white). Keep it workman-like; nothing on it should look effortful or machine-made. Re-render with `npm i --no-save qrcode && node print/table-card/render.mjs` (needs Playwright with Chromium); text and link are constants at the top.
 
 `print/harvest-moon/` is a painted poster of the same information, not in use as the sign: `brush.mjs` (bristle-stroke paint engine), `scene.mjs` (the picture, in inches), `assets.mjs` (logo masks, QR), `render.mjs` (`--dpi 110` for a quick look; PNGs are git-ignored). Keep the QR module size there at a whole number of pixels.
 
